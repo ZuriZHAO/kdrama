@@ -498,6 +498,7 @@ function selectScene(place, sceneId, record = true) {
 
 function focusPlace(id, record = true, sceneId = null) {
   const place = placesById[id]; if (!place) return;
+  clearTimeout(searchTimer);
   selectedTypes.add(workType(seriesById[place.workId]));
   if (selectedWorkIds.size) selectedWorkIds.add(place.workId);
   if (selectedSeries !== place.workId) { selectedSeries = place.workId; groupViewInitialized = false; collapsedGroups.clear(); }

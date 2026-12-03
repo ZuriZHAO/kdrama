@@ -75,7 +75,7 @@ wait_for_cards("(placesByWork.get(w.id)||[]).some(p=>regionByPlace.get(p.id)==='
 ev("$('clear-search').click()")
 for term in ['爱宝乐园','南山塔']:
     search(term)
-    wait("document.querySelectorAll('.landmark-result').length>1 && !document.querySelector('.work-card')")
+    wait("document.querySelectorAll('.landmark-result').length>1 && !document.querySelector('.work-card') && [...document.querySelectorAll('.landmark-result')].every(row=>landmarkNameMatches(placesById[row.dataset.place],"+json.dumps(term)+"))")
     assert ev("""(() => {
       const rows=[...document.querySelectorAll('.landmark-result')];
       return rows.every((row,i)=>{
