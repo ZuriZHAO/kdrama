@@ -79,6 +79,8 @@ assert ev("[...document.querySelectorAll('[data-discover-work]')].every(b=>place
 cmd('Emulation.setDeviceMetricsOverride',{'width':390,'height':844,'deviceScaleFactor':1,'mobile':True})
 time.sleep(.3)
 assert ev("document.documentElement.scrollWidth<=390 && $('map-discovery').getBoundingClientRect().right<=390")
+ev("if ($('discovery-toggle').getAttribute('aria-expanded')==='false') $('discovery-toggle').click()")
+assert ev("getComputedStyle($('discovery-content')).display!=='none'")
 ev("$('discovery-toggle').click()")
 assert ev("getComputedStyle($('discovery-content')).display==='none'")
 print('PASS: exact scene image/metadata, popup switching, gallery, sharing/reload/back, missing scenes, viewport discovery, multi-work selection and mobile controls.')

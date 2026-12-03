@@ -21,6 +21,7 @@ let markerFrame = 0;
 let selectedSeries = 'all';
 const selectedWorkIds = new Set();
 let browseMode = 'popular';
+let searchOpen = false;
 let selectedRegion = null;
 let workTab = 'group';
 let selectedPlace = null;
@@ -62,7 +63,15 @@ let koreaBounds = null;
 const markers = new Map();
 const seriesById = Object.fromEntries(series.map(item => [item.id, item]));
 const placesById = Object.fromEntries(places.map(item => [item.id, item]));
-const regionNames = {Seoul:tr("首尔特别市"),Busan:tr("釜山广域市"),Daegu:tr("大邱广域市"),Incheon:tr("仁川广域市"),Gwangju:tr("光州广域市"),Daejeon:tr("大田广域市"),Ulsan:tr("蔚山广域市"),Sejong:tr("世宗特别自治市"),Gyeonggi:tr("京畿道"),Gangwon:tr("江原特别自治道"),'North Chungcheong':tr("忠清北道"),'South Chungcheong':tr("忠清南道"),'North Jeolla':tr("全北特别自治道"),'South Jeolla':tr("全罗南道"),'North Gyeongsang':tr("庆尚北道"),'South Gyeongsang':tr("庆尚南道"),Jeju:tr("济州特别自治道")};
+const regionLabels = {Seoul:'首尔市',Busan:'釜山市',Daegu:'大邱市',Incheon:'仁川市',Gwangju:'光州市',Daejeon:'大田市',Ulsan:'蔚山市',Sejong:'世宗市',Gyeonggi:'京畿道',Gangwon:'江原特别自治道','North Chungcheong':'忠清北道','South Chungcheong':'忠清南道','North Jeolla':'全北特别自治道','South Jeolla':'全罗南道','North Gyeongsang':'庆尚北道','South Gyeongsang':'庆尚南道',Jeju:'济州特别自治道',overseas:'韩国境外'};
+const regionNames = Object.fromEntries(Object.entries(regionLabels).map(([key,label]) => [key,tr(label)]));
+function regionForQuery(value) {
+  const term = value.trim().toLocaleLowerCase();
+  return Object.keys(regionLabels).find(key => {
+    const zh = regionLabels[key], ko = mapMessages[zh]?.[0] || '';
+    return [key, zh, zh.replace(/市$/, ''), ko, ko.replace(/시$/, ''), regionNames[key]].some(label => label && label.toLocaleLowerCase() === term);
+  }) || null;
+}
 const regionFeatures = window.KDRAMA_MAP_DATA?.regions?.features || [];
 function insideRing(lng, lat, ring) {
   let inside = false;
@@ -95,12 +104,23 @@ function searchType(term) {
   return typeKeys.find(type => typeTerms[type].includes(term));
 }
 
+// Common visitor names for landmarks whose catalogue entries use a different spelling.
+const landmarkSynonyms = [
+  ['南山塔','南山首尔塔','N首尔塔','N Seoul Tower','Namsan Tower','N서울타워','남산타워'],
+  ['爱宝乐园','Everland','에버랜드']
+];
+function landmarkNameMatches(place, term) {
+  const names = [place.name, place.ko, place.nameEn, place.romanized].filter(Boolean).map(name => name.toLocaleLowerCase());
+  if (names.some(name => name.includes(term))) return true;
+  return landmarkSynonyms.some(group => group.some(alias => alias.toLocaleLowerCase() === term)
+    && group.some(alias => names.some(name => name.includes(alias.toLocaleLowerCase()))));
+}
 function textMatches(place, term) {
   const work = seriesById[place.workId], category = searchType(term);
   if (category) return workType(work) === category;
-  if (matchesTitle(work, term)) return true;
+  if (matchesTitle(work, term) || landmarkNameMatches(place, term)) return true;
   const scenes = scenesByLandmark.get(place.id) || [];
-  return [place.name,place.ko,place.nameEn,place.romanized,place.city,areaLabel(place.city),place.address,...scenes.map(scene => scene.description)]
+  return [place.city,areaLabel(place.city),place.address,...scenes.map(scene => scene.description)]
     .join(' ').toLocaleLowerCase().includes(term);
 }
 
@@ -108,11 +128,15 @@ function matchesFilters(place, term) {
   return selectedTypes.has(workType(seriesById[place.workId]))
     && (!selectedRegion || regionByPlace.get(place.id) === selectedRegion)
     && (!favoritesOnly || favoriteIds.has(place.id))
-    && (!term || textMatches(place, term));
+    && (selectedRegion || !term || textMatches(place, term));
+}
+
+function activeSearchTerm() {
+  return selectedSeries === 'all' ? $('search').value.trim().toLocaleLowerCase() : '';
 }
 
 function visiblePlaces() {
-  const term = $('search').value.trim().toLocaleLowerCase();
+  const term = activeSearchTerm();
   return places.filter(p => (selectedWorkIds.size ? selectedWorkIds.has(p.workId) : selectedSeries === 'all' || p.workId === selectedSeries) && matchesFilters(p, term));
 }
 
@@ -290,46 +314,63 @@ const coordinateLabel = (place) => coordinateLabels[place.coordinateStatus] || t
 const workTypeLabels = {drama:tr("电视剧"),movie:tr("电影"),variety:tr("综艺")};
 
 
+function workCardContent(work) {
+  const locations = (placesByWork.get(work.id) || []).filter(p => (!selectedRegion || regionByPlace.get(p.id) === selectedRegion) && (!favoritesOnly || favoriteIds.has(p.id)));
+  const stills = locations.reduce((count, p) => count + (scenesByLandmark.get(p.id) || []).filter(scene => sceneImageUrl(scene)).length, 0);
+  const counts = tr('{0}取景地 · {1}截图', locations.length, stills);
+  const title = escapeHtml(workTitle(work)), color = safeColor(work.color), poster = safePosterUrl(work.poster), type = workType(work);
+  return `<span class="work-accent" style="background:${color}"></span><span class="work-poster" style="background:${color}">${poster ? `<img src="${escapeHtml(poster)}" alt="" loading="lazy">` : title.slice(0,2)}</span><span class="work-main"><strong class="work-title-name">${title}</strong><small>${counts}</small></span><span class="work-type work-type-${type}">${workTypeLabels[type]}</span>`;
+}
+
+function landmarkResult(place) {
+  const work = seriesById[place.workId], scene = sceneForPlace(place), url = scene && sceneImageUrl(scene);
+  const thumbnail = url ? `<img class="place-card-image" ${sceneImageAttrs(scene)} src="${escapeHtml(url)}" alt="" loading="lazy">` : escapeHtml(tr('暂无截图'));
+  return `<button class="place-card landmark-result" type="button" data-place="${escapeHtml(place.id)}" data-scene="${escapeHtml(scene?.id || '')}"><span class="place-card-picture">${thumbnail}</span><span class="card-main"><strong class="card-title">${escapeHtml(placeName(place))}</strong><small class="card-sub">${escapeHtml(workTitle(work))}</small></span></button>`;
+}
+
 function renderList() {
-  const showingWorks = selectedSeries === 'all';
-  $('result-count').hidden = showingWorks;
+  const showingWorks = selectedSeries === 'all', browsing = showingWorks && searchOpen;
+  const term = activeSearchTerm();
+  const sidebarMode = showingWorks ? (browsing ? 'search' : 'idle') : 'work';
+  if (document.body.dataset.sidebar !== sidebarMode) {
+    document.body.dataset.sidebar = sidebarMode;
+    if (map && !map.getSize().equals([$('map').clientWidth, $('map').clientHeight])) map.invalidateSize();
+  }
+  $('search-form').hidden = !showingWorks;
+  $('search').setAttribute('aria-expanded', String(browsing));
+  $('clear-search').hidden = !term;
+  $('search-panel').hidden = !browsing;
+  $('place-list').hidden = showingWorks && !browsing;
   $('back-to-works').hidden = showingWorks;
-  $('back-to-works').textContent = selectedWorkIds.size ? tr("← 已选作品") : tr("← 全部作品");
-  $('browse-tabs').hidden = !showingWorks;
+  $('work-header').hidden = showingWorks;
   $('work-tabs').hidden = showingWorks;
+  $('list-title').textContent = selectedRegion ? regionNames[selectedRegion] : tr('作品');
+  document.querySelectorAll('[data-region]').forEach(button => button.setAttribute('aria-pressed',String(button.dataset.region === selectedRegion)));
   document.querySelectorAll('[data-browse]').forEach(button => button.classList.toggle('active', button.dataset.browse === browseMode));
   document.querySelectorAll('[data-work-tab]').forEach(button => button.classList.toggle('active', button.dataset.workTab === workTab));
-  $('list-title').innerHTML = showingWorks
-    ? escapeHtml(selectedRegion ? (regionNames[selectedRegion] || tr("韩国境外")) : tr("作品"))
-    : `<span class="work-title-dot" style="background:${safeColor(seriesById[selectedSeries].color)}"></span><span class="work-title-name">${escapeHtml(workTitle(seriesById[selectedSeries]))}</span>`;
   if (showingWorks) {
-    if (browseMode === 'regions' && !selectedRegion) {
-      const regions = [...Object.keys(regionNames), 'overseas'];
-      $('result-count').textContent = tr("{0} 区域", regions.length);
-      $('place-list').innerHTML = regions.map(id => {
-        const count = visiblePlaces().filter(place => regionByPlace.get(place.id) === id).length;
-        return `<button type="button" class="region-card" data-region="${escapeHtml(id)}"><span>${escapeHtml(regionNames[id] || tr("韩国境外"))}</span><small>${tr("{0}取景地", count)}</small></button>`;
-      }).join('');
-      $('place-list').querySelectorAll('[data-region]').forEach(button => button.addEventListener('click', () => { selectedRegion = button.dataset.region; render(); fitVisible(); saveView(true); }));
-      return;
-    }
+    $('work-header').replaceChildren();
+    if (!browsing) { $('place-list').replaceChildren(); return; }
     let filtered = visibleWorks();
-    if (browseMode === 'recent' && !selectedRegion) filtered = filtered.filter(work => updatedAtByWork.has(work.id)).sort((a,b) => updatedAtByWork.get(b.id).localeCompare(updatedAtByWork.get(a.id)));
+    const titleSearch = term && !selectedRegion && !searchType(term);
+    const titles = titleSearch ? filtered.filter(work => matchesTitle(work,term)) : filtered;
+    const exactTitle = titleSearch && titles.some(work => [work.title,work.original,work.titleEn,...(work.aliases || [])].some(name => name?.toLocaleLowerCase() === term));
+    let hits = [];
+    if (titleSearch && !exactTitle) {
+      const candidates = visiblePlaces();
+      hits = candidates.filter(place => landmarkNameMatches(place,term));
+      if (!hits.length && !titles.length) hits = candidates;
+    }
+    if (titleSearch) filtered = titles;
+    if (browseMode === 'recent') filtered = filtered.filter(work => updatedAtByWork.has(work.id)).sort((a,b) => updatedAtByWork.get(b.id).localeCompare(updatedAtByWork.get(a.id)) || comparePopular(a,b));
     else filtered.sort(comparePopular);
-    $('result-count').textContent = tr("{0} 部", filtered.length);
-    $('place-list').innerHTML = filtered.length ? filtered.map(work => {
-      const workPlaces = places.filter(place => place.workId === work.id && (!selectedRegion || regionByPlace.get(place.id) === selectedRegion) && (!favoritesOnly || favoriteIds.has(place.id)));
-      const screenshots = workPlaces.reduce((n, place) => n + (scenesByLandmark.get(place.id) || []).filter(scene => sceneImageUrl(scene)).length, 0);
-      const poster = safePosterUrl(work.poster);
-      const type = workType(work);
-      const counts = tr("{0} 处取景地{1}", workPlaces.length, screenshots ? tr(" · {0} 张截图", screenshots) : '');
-      return `<button type="button" class="work-card" data-work="${escapeHtml(work.id)}" aria-label="${tr("查看{0}，{1}，{2}", escapeHtml(workTitle(work)), counts, workTypeLabels[type])}"><span class="work-accent" style="background:${safeColor(work.color)}"></span><span class="work-poster" style="background:${safeColor(work.color)}">${poster ? `<img src="${escapeHtml(poster)}" alt="" loading="lazy">` : `<span>${escapeHtml(workTitle(work).slice(0, 2))}</span>`}</span><span class="work-main"><strong>${escapeHtml(workTitle(work))}</strong><small>${escapeHtml(mapLanguage === 'ko' ? (work.titleEn || work.title) : work.original)}</small><small>${counts}</small></span><span class="work-type work-type-${type}">${workTypeLabels[type]}</span><span class="work-arrow" aria-hidden="true">›</span></button>`;
-    }).join('') : `<div class="empty-state">${browseMode === 'recent' && !selectedRegion ? tr("没有找到近期更新的作品。") : tr("没有找到相关作品。")}</div>`;
-    $('place-list').querySelectorAll('[data-work]').forEach(button => button.addEventListener('click', () => selectWork(button.dataset.work)));
+    hits.sort((a,b) => comparePopular(seriesById[a.workId],seriesById[b.workId]));
+    const cards = filtered.map(work => `<button type="button" class="work-card" data-work="${escapeHtml(work.id)}">${workCardContent(work)}<span class="work-arrow" aria-hidden="true">›</span></button>`);
+    $('place-list').innerHTML = [...cards,...hits.map(landmarkResult)].join('') || `<div class="empty-state">${tr("没有找到相关作品。")}</div>`;
     return;
   }
+  $('work-header').innerHTML = workCardContent(seriesById[selectedSeries]);
   const filtered = visiblePlaces().filter(p=>p.workId===selectedSeries).sort((a,b)=>(a.order??100000)-(b.order??100000));
-  $('result-count').textContent = tr("{0} 处", filtered.length);
   const groups = new Map();
   for (const place of filtered) {
     const scenes = scenesByLandmark.get(place.id) || [];
@@ -347,7 +388,7 @@ function renderList() {
   });
   if (!groupViewInitialized) {
     collapsedGroups.clear();
-    if (filtered.length >= 100) entries.slice(1).forEach(([key]) => collapsedGroups.add(key));
+    entries.slice(1).forEach(([key]) => collapsedGroups.add(key));
     groupViewInitialized = true;
   }
   $('collapse-groups').disabled = !entries.some(([key]) => !collapsedGroups.has(key));
@@ -359,7 +400,7 @@ function renderList() {
     const allScenes = scenesByLandmark.get(place.id) || [];
     const count = allScenes.filter(item => sceneImageUrl(item)).length;
     const picture = image ? `<span class="place-card-picture"><img class="place-card-image" ${sceneImageAttrs(scene)} src="${escapeHtml(image)}" alt="${escapeHtml(placeName(place))}" loading="lazy" referrerpolicy="no-referrer"></span>` : '<span class="place-card-dot" aria-hidden="true"></span>';
-    return `<button type="button" class="place-card ${image ? 'has-image' : ''} ${selectedPlace === place.id ? 'active' : ''}" style="--work-color:${safeColor(seriesById[place.workId]?.color)}" data-place="${escapeHtml(place.id)}" data-scene="${escapeHtml(scene?.id || '')}" aria-label="${tr("查看{0}", escapeHtml(placeName(place)))}">${picture}<span class="card-main"><span class="card-title">${escapeHtml(placeName(place))}</span><span class="card-sub">${tr("{0} 张截图 · 查看详情", count)}</span>${place.coordinateStatus === 'approximate' ? `<span class="card-status">${tr("示意点")}</span>` : ''}</span></button>`;
+    return `<button type="button" class="place-card ${image ? 'has-image' : ''} ${selectedPlace === place.id ? 'active' : ''}" style="--work-color:${safeColor(seriesById[place.workId]?.color)}" data-place="${escapeHtml(place.id)}" data-scene="${escapeHtml(scene?.id || '')}" aria-label="${tr("查看{0}", escapeHtml(placeName(place)))}">${picture}<span class="card-main"><span class="card-title">${escapeHtml(placeName(place))}</span><span class="card-sub">${tr("{0}截图 · 查看详情", count)}</span>${place.coordinateStatus === 'approximate' ? `<span class="card-status">${tr("示意点")}</span>` : ''}</span></button>`;
 
   }).join('')}</div></section>`).join('') : `<div class="empty-state">${tr("这部作品还没有地点，欢迎投稿。")}</div>`;
   $('place-list').querySelectorAll('[data-collapse]').forEach(button => button.addEventListener('click', () => {
@@ -371,7 +412,7 @@ function renderList() {
     $('place-list').scrollTop = scrollTop;
     saveView();
   }));
-  $('place-list').querySelectorAll('[data-place]').forEach(button => button.addEventListener('click', () => focusPlace(button.dataset.place, true, button.dataset.scene)));
+
 }
 
 function safePosterUrl(value) { return typeof value === 'string' && (/^https:\/\//.test(value) || /^\.\/assets\//.test(value)) ? value : ''; }
@@ -379,14 +420,15 @@ function safePosterUrl(value) { return typeof value === 'string' && (/^https:\/\
 function selectWork(id) {
   if (!seriesById[id] || !selectedTypes.has(workType(seriesById[id]))) return;
   if (!selectedWorkIds.has(id)) selectedWorkIds.clear(); selectedSceneId=null;
+  clearTimeout(searchTimer); workTab = 'group';
   selectedSeries = id; groupViewInitialized = false; selectedPlace = null; collapsedGroups.clear(); hideDetail(); map?.closePopup();
-  $('search').value = '';
   render();
   if (!selectedWorkIds.size) fitVisible();
   saveView(true);
 }
 
 function showAllWorks() {
+  clearTimeout(searchTimer); searchOpen = false; browseMode = 'popular'; favoritesOnly = false; panelMode = 'half'; syncControls();
   selectedWorkIds.clear(); selectedSceneId=null;
   selectedSeries = 'all'; selectedRegion = null; groupViewInitialized = false; selectedPlace = null; collapsedGroups.clear(); hideDetail(); map?.closePopup();
   $('search').value = '';
@@ -462,7 +504,7 @@ function focusPlace(id, record = true, sceneId = null) {
   if (selectedRegion && regionByPlace.get(id) !== selectedRegion) selectedRegion = null;
   if (favoritesOnly && !favoriteIds.has(id)) favoritesOnly = false;
   const scene = sceneForPlace(place, sceneId || (selectedPlace === id ? selectedSceneId : null));
-  $('search').value = ''; selectedPlace = id; selectedSceneId = scene?.id || null;
+  selectedPlace = id; selectedSceneId = scene?.id || null;
   renderList(); // Initialize default folds before revealing a selected landmark.
   for (const key of KdramaMapCore.groupKeys(place, scene ? [scene] : [],workTab)) collapsedGroups.delete(key);
   hideDetail(); render(); syncControls();
@@ -507,7 +549,7 @@ function render() { renderList(); renderMarkers(); }
 function mapViewPadding() {
   const rect=$('map').getBoundingClientRect();let left=28,top=28;
   const sidebar=document.querySelector('.sidebar').getBoundingClientRect();
-  if(sidebar.top<rect.bottom&&sidebar.bottom>rect.top&&sidebar.right<rect.right-100)left=Math.max(left,sidebar.right-rect.left+18);
+  if(document.body.dataset.sidebar !== 'idle' && sidebar.top<rect.bottom&&sidebar.bottom>rect.top&&sidebar.right<rect.right-100)left=Math.max(left,sidebar.right-rect.left+18);
   const discovery=$('map-discovery').getBoundingClientRect();
   if(!$('map-discovery').hidden&&discovery.width&&discovery.top<rect.bottom&&discovery.bottom>rect.top)top=Math.max(top,discovery.bottom-rect.top+18);
   return {paddingTopLeft:[Math.min(left,rect.width-100),Math.min(top,rect.height-100)],paddingBottomRight:[28,28]};
@@ -536,7 +578,7 @@ function viewUrl() {
   const url = new URL(location.href), params = url.searchParams;
   params.delete('thumb');
   params.delete('group'); // Older links used a group filter; folders now only organize the list.
-  for (const [key,value] of Object.entries({works:[...selectedWorkIds].join(','),scene:selectedPlace ? selectedSceneId || '' : '',region:selectedRegion||'',browse:browseMode,tab:workTab,q:$('search').value,fav:favoritesOnly?'1':'',types:selectedTypes.size===typeKeys.length?'':[...selectedTypes].join(',')||'none',panel:panelMode,detail:detailMode?'1':'',collapsed:JSON.stringify([...collapsedGroups])})) {
+  for (const [key,value] of Object.entries({works:[...selectedWorkIds].join(','),scene:selectedPlace ? selectedSceneId || '' : '',region:selectedRegion||'',search:searchOpen?'1':'',browse:browseMode,tab:workTab,q:$('search').value,fav:favoritesOnly?'1':'',types:selectedTypes.size===typeKeys.length?'':[...selectedTypes].join(',')||'none',panel:panelMode,detail:detailMode?'1':'',collapsed:JSON.stringify([...collapsedGroups])})) {
     if (value) params.set(key,value); else params.delete(key);
   }
   if (map) { const c=map.getCenter(); params.set('mLat',c.lat.toFixed(5));params.set('mLng',c.lng.toFixed(5));params.set('mZoom',String(map.getZoom())); }
@@ -561,7 +603,8 @@ function restoreView() {
   selectedWorkIds.clear();(p.get('works')||'').split(',').filter(id=>Object.hasOwn(seriesById,id)).forEach(id=>selectedWorkIds.add(id));
   if(selectedPlace && selectedWorkIds.size)selectedWorkIds.add(placesById[selectedPlace].workId);
   selectedRegion=Object.hasOwn(regionNames,p.get('region')) || p.get('region')==='overseas' ? p.get('region') : null;
-  browseMode=['regions','recent','popular'].includes(p.get('browse'))?p.get('browse'):'popular';
+  browseMode = p.get('browse') === 'recent' ? 'recent' : 'popular';
+  searchOpen = p.get('search') === '1' || !!(selectedRegion || p.get('q') || selectedWorkIds.size || browseMode === 'recent' || p.get('browse') === 'regions' || p.get('fav') === '1');
   workTab=p.get('tab')==='episode'?'episode':'group'; groupViewInitialized=false;
   favoritesOnly=p.get('fav')==='1';
   selectedTypes.clear();
@@ -573,7 +616,8 @@ function restoreView() {
   for (const id of selectedWorkIds) if (!selectedTypes.has(workType(seriesById[id]))) selectedWorkIds.delete(id);
   panelMode=['collapsed','half','expanded'].includes(p.get('panel'))?p.get('panel'):'half';
   collapsedGroups.clear();try {const keys=JSON.parse(p.get('collapsed'));if(Array.isArray(keys)){groupViewInitialized=true;keys.filter(k=>typeof k==='string').slice(0,300).forEach(k=>collapsedGroups.add(k));}}catch{}
-  $('search').value=p.get('q')||'';
+  $('search').value = selectedRegion && selectedSeries === 'all' ? regionNames[selectedRegion] : p.get('q') || '';
+  if (!selectedRegion) selectedRegion = regionForQuery($('search').value);
   syncControls();render();
   const lat=Number(p.get('mLat')),lng=Number(p.get('mLng')),zoom=Number(p.get('mZoom'));
   const hasView=['mLat','mLng','mZoom'].every(k=>p.has(k)) && Number.isFinite(lat)&&Number.isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180&&Number.isInteger(zoom)&&zoom>=2&&zoom<=18;
@@ -665,7 +709,7 @@ function openPlace(id) {
   if (selectedWorkIds.size) selectedWorkIds.add(place.workId);
   if (selectedSeries !== place.workId) {
     selectedSeries = place.workId;
-    $('search').value = '';
+    groupViewInitialized = false;
   }
   if (selectedRegion && regionByPlace.get(id) !== selectedRegion) selectedRegion = null;
   if (favoritesOnly && !favoriteIds.has(id)) favoritesOnly = false;
@@ -817,15 +861,54 @@ function initMap() {
   renderMarkers();
   map.fitBounds(koreaBounds,{...mapViewPadding(),animate:false});
   let viewTimer;
+  map.on('click', () => {
+    if (selectedSeries === 'all' && searchOpen) {
+      searchOpen = false; $('search').blur(); renderList(); saveView();
+    }
+  });
   map.on('moveend', () => { clearTimeout(viewTimer); viewTimer=setTimeout(() => saveView(),0); renderMarkers(); });
   map.on('zoomend', renderMarkers);
   initStreetMap(cityMarkers, attribution);
 }
 
 let searchTimer;
-$('search').addEventListener('focus', () => { history.pushState(null,'',location.href); });
-$('search').addEventListener('input', () => {clearTimeout(searchTimer);searchTimer=setTimeout(() => {if ($('search').value.trim()) browseMode='popular';selectedSeries='all';selectedWorkIds.clear();selectedRegion=null;selectedPlace=null;selectedSceneId=null;groupViewInitialized=false;hideDetail();map?.closePopup();render();fitVisible();saveView();},200);});
-document.querySelectorAll('[data-browse]').forEach(button => button.addEventListener('click', () => { browseMode = button.dataset.browse; selectedWorkIds.clear(); selectedRegion = null; selectedSeries = 'all'; selectedPlace=null; selectedSceneId=null; groupViewInitialized=false;hideDetail(); map?.closePopup();render();fitVisible();saveView(true); }));
+function openSearch() {
+  if (searchOpen && document.body.dataset.sidebar === 'search') return;
+  searchOpen = true;
+  if (panelMode === 'collapsed') { panelMode = 'half'; syncControls(); }
+  renderList(); saveView(true);
+}
+function updateSearch(region = null, push = false) {
+  clearTimeout(searchTimer);
+  searchOpen = true; selectedRegion = region || regionForQuery($('search').value);
+  if (region) $('search').value = regionNames[region];
+  selectedSeries = 'all'; selectedWorkIds.clear(); selectedPlace = null; selectedSceneId = null;
+  browseMode = 'popular'; groupViewInitialized = false;
+  hideDetail(); map?.closePopup(); render(); fitVisible(); window.renderMapDiscovery?.(); saveView(push);
+  $('place-list').scrollTop = 0;
+}
+$('search').addEventListener('focus', openSearch);
+$('search').addEventListener('click', openSearch);
+$('search').addEventListener('input', () => {
+  clearTimeout(searchTimer); searchTimer = setTimeout(updateSearch,150);
+});
+$('search').addEventListener('keydown', event => {
+  if (event.key === 'Escape') { event.preventDefault(); showAllWorks(); $('search').blur(); }
+});
+$('clear-search').addEventListener('click', () => { $('search').value = ''; updateSearch(null,true); $('search').focus(); });
+$('region-tags').innerHTML = Object.entries(regionNames).map(([id,label]) => `<button type="button" data-region="${escapeHtml(id)}" aria-pressed="false">${escapeHtml(label)}</button>`).join('');
+$('region-tags').addEventListener('click', event => {
+  const button = event.target.closest('[data-region]');
+  if (button) updateSearch(button.dataset.region,true);
+});
+$('place-list').addEventListener('click', event => {
+  const button = event.target.closest('[data-work],[data-place]');
+  if (button?.dataset.work) selectWork(button.dataset.work);
+  else if (button?.dataset.place) focusPlace(button.dataset.place,true,button.dataset.scene);
+});
+document.querySelectorAll('[data-browse]').forEach(button => button.addEventListener('click', () => {
+  browseMode = button.dataset.browse; renderList(); $('place-list').scrollTop = 0; saveView(true);
+}));
 document.querySelectorAll('[data-work-tab]').forEach(button => button.addEventListener('click', () => {
   if (workTab === button.dataset.workTab) return;
   workTab = button.dataset.workTab; groupViewInitialized=false; collapsedGroups.clear();renderList();saveView(true);
@@ -862,9 +945,13 @@ document.querySelectorAll('[data-map-type]').forEach(button => {
 $('open-route').addEventListener('click', () => { renderRoute(); $('route-dialog').showModal(); });
 $('close-route').addEventListener('click', () => $('route-dialog').close());
 $('route-dialog').addEventListener('click', event => { if (event.target === $('route-dialog')) $('route-dialog').close(); });
-$('back-to-works').addEventListener('click',()=>{
-  if (!selectedWorkIds.size) {showAllWorks();return;}
-  selectedSeries='all';selectedPlace=null;selectedSceneId=null;hideDetail();map?.closePopup();render();saveView(true);
+$('back-to-works').addEventListener('click', () => {
+  selectedSeries = 'all'; selectedPlace = null; selectedSceneId = null; groupViewInitialized = false;
+  searchOpen = Boolean($('search').value || selectedRegion || selectedWorkIds.size || favoritesOnly);
+  if (selectedRegion) $('search').value = regionNames[selectedRegion];
+  hideDetail(); map?.closePopup(); render();
+  if (!selectedWorkIds.size) fitVisible();
+  saveView(true);
 });
 $('close-detail').addEventListener('click',closePlace);
 $('close-image').addEventListener('click', () => $('image-dialog').close());

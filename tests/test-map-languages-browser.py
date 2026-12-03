@@ -48,16 +48,53 @@ def check_toolbar():
 
 cmd('Network.enable')
 cmd('Network.setCacheDisabled', {'cacheDisabled':True})
+cmd('Page.navigate', {'url':'about:blank'})
+wait("location.href==='about:blank'")
 cmd('Emulation.setDeviceMetricsOverride', {'width':390,'height':844,'deviceScaleFactor':1,'mobile':True})
 cmd('Page.navigate',{'url':base.split('?')[0]+'?lang=zh'})
-wait("typeof window.renderMapDiscovery==='function' && document.querySelectorAll('.work-card').length===154")
+wait("typeof window.renderMapDiscovery==='function'")
+assert ev("document.body.dataset.sidebar==='idle' && !$('search-form').hidden && $('place-list').hidden")
+ev("$('search').focus();$('search').click()")
+wait("document.querySelectorAll('.work-card').length===154")
 assert ev("!!document.querySelector('.brand') && document.querySelector('.brand').textContent.includes('Kdrama') && !$('reset-map') && !$('thumbnail-toggle')")
 assert ev("series.every(w=>w.title && w.original && w.titleEn)")
 for width in [1440, 901, 900, 741, 740, 421, 420, 390, 320]:
     cmd('Emulation.setDeviceMetricsOverride', {'width':width,'height':844,'deviceScaleFactor':1,'mobile':width<=740})
     check_toolbar()
 assert ev("document.querySelectorAll('[data-map-type][aria-pressed=true]').length===3")
+assert ev("""['drama','movie','variety'].every(type=>{
+  const button = getComputedStyle(document.querySelector('[data-map-type='+type+']'));
+  const badge = getComputedStyle(document.querySelector('.work-card .work-type-'+type));
+  return ['color','backgroundColor','borderTopColor'].every(key=>button[key]===badge[key]);
+})""")
 assert ev("document.querySelector('.work-card').dataset.work==='love-in-disguise'")
+assert ev("!document.querySelector('[data-browse=regions]') && $('region-tags').nextElementSibling===$('browse-tabs')")
+ev("document.querySelector('[data-region=Seoul]').click()")
+assert ev("$('search').value==='首尔市' && !$('clear-search').hidden")
+wait_for_cards("(placesByWork.get(w.id)||[]).some(p=>regionByPlace.get(p.id)==='Seoul')")
+ev("$('clear-search').click()")
+for term in ['爱宝乐园','南山塔']:
+    search(term)
+    wait("document.querySelectorAll('.landmark-result').length>1 && !document.querySelector('.work-card')")
+    assert ev("""(() => {
+      const rows=[...document.querySelectorAll('.landmark-result')];
+      return rows.every((row,i)=>{
+        const p=placesById[row.dataset.place], w=seriesById[p.workId];
+        return row.querySelector('.card-title').textContent===placeName(p) && row.querySelector('.card-sub').textContent===workTitle(w)
+          && !!row.querySelector('.place-card-picture') && (!i || comparePopular(seriesById[placesById[rows[i-1].dataset.place].workId],w)<=0);
+      });
+    })()""")
+ev("document.querySelector('.landmark-result').click()")
+assert ev("!!selectedPlace && !$('work-header').hidden && $('search-form').hidden")
+ev("$('back-to-works').click()")
+assert ev("!$('search-form').hidden && $('search').value==='南山塔'")
+ev("$('clear-search').click()")
+ev("document.querySelector('[data-work=love-in-disguise]').click()")
+assert ev("document.querySelector('#work-header .work-title-name').textContent==='我的有罪之人' && $('work-header').textContent.includes('取景地') && !$('work-header').textContent.includes('处取景地')")
+for tab in ['group','episode']:
+    ev("document.querySelector('[data-work-tab="+tab+"]').click()")
+    assert ev("document.querySelector('[data-collapse]') && [...document.querySelectorAll('[data-collapse]')].every((b,i)=>b.getAttribute('aria-expanded')===String(i===0))")
+ev("$('back-to-works').click();$('search').focus()")
 for term in ['我的有罪之人','伪装恋爱','나의 유죄인간','Love in Disguise']:
     search(term)
     wait_for_cards("w.id==='love-in-disguise'")

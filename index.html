@@ -8,37 +8,45 @@
   <title>Kdrama · 韩国影视综艺取景地地图</title>
   <link rel="stylesheet" href="./vendor/leaflet.css" />
   <link rel="stylesheet" href="./vendor/maplibre-gl.css" />
-  <link rel="stylesheet" href="./css/styles.css?v=35" />
+  <link rel="stylesheet" href="./css/styles.css?v=36" />
 <script src="./js/image-fallback.js?v=1" defer></script></head>
 <body>
   <main id="explore" class="map-app">
     <section class="map-panel" aria-label="取景地地图">
       <div id="map" class="map" role="application" aria-label="韩国影视综艺取景地地图"></div>
       <div id="map-fallback" class="map-fallback" hidden>地图脚本未能加载，请查看地点列表。</div>
-      <section id="map-discovery" class="map-discovery" aria-label="当前地图视野内的作品"><div class="discovery-heading"><span id="discovery-summary">当前视野内的作品</span><button id="discovery-clear" type="button" hidden>清除选择</button><button id="discovery-toggle" type="button" aria-expanded="true" aria-controls="discovery-content">收起</button></div><div id="discovery-content"><div id="discovery-works" class="discovery-works"></div><p id="discovery-empty" hidden>这一带暂无符合条件的作品，试试移动或缩小地图。</p></div></section>
+      <section id="map-discovery" class="map-discovery collapsed" aria-label="当前地图视野内的作品"><div class="discovery-heading"><span id="discovery-summary">当前视野内的作品</span><button id="discovery-clear" type="button" hidden>清除选择</button><button id="discovery-toggle" type="button" aria-expanded="false" aria-controls="discovery-content">展开</button></div><div id="discovery-content"><div id="discovery-works" class="discovery-works"></div><p id="discovery-empty" hidden>这一带暂无符合条件的作品，试试移动或缩小地图。</p></div></section>
       <div class="map-status"><span class="live-dot"></span><span id="map-source">正在加载街道地图</span></div>
-      <div class="map-options">
-        <div role="group" aria-label="界面语言">
-          <button type="button" data-map-language="zh" lang="zh-CN" aria-pressed="true">中文</button>
-          <button type="button" data-map-language="ko" lang="ko" aria-pressed="false">한국어</button>
-          <button type="button" data-map-language="en" lang="en" aria-pressed="false">English</button>
+      <header class="sidebar-head"><a class="brand" href="#explore" aria-label="Kdrama，返回地图"><span class="brand-mark">✦</span><span>Kdrama<small>影视综艺取景地地图</small></span></a><div class="sidebar-actions"><button id="open-route" class="submit-link" type="button">我的行程</button><a class="submit-link" href="./submit.html">投稿地点</a></div></header>
+      <div class="map-tools">
+        <div class="map-options">
+          <div role="group" aria-label="界面语言">
+            <button type="button" data-map-language="zh" lang="zh-CN" aria-pressed="true">中文</button>
+            <button type="button" data-map-language="ko" lang="ko" aria-pressed="false">한국어</button>
+            <button type="button" data-map-language="en" lang="en" aria-pressed="false">English</button>
+          </div>
+          <div role="group" aria-label="作品类别">
+            <button type="button" data-map-type="drama" aria-pressed="true">电视剧</button>
+            <button type="button" data-map-type="movie" aria-pressed="true">电影</button>
+            <button type="button" data-map-type="variety" aria-pressed="true">综艺</button>
+          </div>
         </div>
-        <div role="group" aria-label="作品类别">
-          <button type="button" data-map-type="drama" aria-pressed="true">电视剧</button>
-          <button type="button" data-map-type="movie" aria-pressed="true">电影</button>
-          <button type="button" data-map-type="variety" aria-pressed="true">综艺</button>
-        </div>
+        <button id="nearby-button" class="nearby-button" type="button">附近取景地</button>
       </div>
-      <div id="route-map-notice" class="route-map-notice" hidden>虚线仅连接行程地点，不代表道路路线。<button id="route-clear-line" type="button">清除</button></div><button id="nearby-button" class="nearby-button" type="button">附近取景地</button>
+      <div id="route-map-notice" class="route-map-notice" hidden>虚线仅连接行程地点，不代表道路路线。<button id="route-clear-line" type="button">清除</button></div>
     </section>
 
     <aside class="sidebar" aria-label="作品和取景地列表"><nav class="panel-modes" aria-label="列表高度"><button type="button" data-panel-mode="collapsed">收起</button><button type="button" data-panel-mode="half" aria-pressed="true">半屏</button><button type="button" data-panel-mode="expanded">展开</button></nav>
-      <header class="sidebar-head"><a class="brand" href="#explore" aria-label="Kdrama，返回地图"><span class="brand-mark">✦</span><span>Kdrama<small>影视综艺取景地地图</small></span></a><div class="sidebar-actions"><button id="open-route" class="submit-link" type="button">我的行程</button><a class="submit-link" href="./submit.html">投稿地点</a></div></header>
-      <label class="searchbox"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.5"></circle><path d="m16 16 5 5"></path></svg><input id="search" type="search" placeholder="搜索作品、类别、地点或城市" autocomplete="off" aria-label="搜索作品、类别、地点或城市" /></label>
-      <nav id="browse-tabs" class="sidebar-tabs" aria-label="浏览作品"><button type="button" data-browse="regions">地区</button><button type="button" data-browse="recent">近期更新</button><button type="button" data-browse="popular">热门作品</button></nav>
-      <div class="list-heading"><button id="back-to-works" class="back-to-works" type="button" hidden>← 全部作品</button><span id="list-title">作品</span><button id="favorites-filter" class="favorites-filter" type="button" aria-pressed="false">☆ 收藏</button><span id="result-count" hidden></span></div>
+      <div class="searchbox" id="search-form"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.5"></circle><path d="m16 16 5 5"></path></svg><input id="search" type="search" placeholder="搜索作品、类别、地点或城市" autocomplete="off" aria-controls="search-panel" aria-expanded="false" aria-label="搜索作品、类别、地点或城市" /><button type="button" id="clear-search" hidden>清空</button></div>
+      <div id="search-panel" hidden>
+        <nav id="region-tags" aria-label="地区"></nav>
+        <nav id="browse-tabs" class="sidebar-tabs" aria-label="浏览作品"><button type="button" data-browse="popular">热门作品</button><button type="button" data-browse="recent">近期更新</button></nav>
+        <div class="list-heading"><span id="list-title">作品</span><button id="favorites-filter" class="favorites-filter" type="button" aria-pressed="false">☆ 收藏</button></div>
+      </div>
+      <button id="back-to-works" class="back-to-works" type="button" hidden>← 返回地图</button>
+      <div id="work-header" hidden></div>
       <nav id="work-tabs" class="sidebar-tabs" aria-label="作品地点分类" hidden><button type="button" data-work-tab="group">分组</button><button type="button" data-work-tab="episode">集数</button><span class="group-actions"><button id="collapse-groups" type="button" aria-label="折叠所有分组">折叠</button><button id="expand-groups" type="button" aria-label="展开所有分组">展开</button></span></nav>
-      <div id="place-list" class="place-list" aria-live="polite"></div>
+      <div id="place-list" class="place-list" hidden aria-live="polite"></div>
     </aside>
   </main>
 
@@ -51,8 +59,8 @@
   <script src="./vendor/leaflet-maplibre-gl.js?v=2"></script>
   <script src="./data/korea-map.js"></script>
   <script src="./data/catalog.js?v=18"></script>
-  <script src="./js/map-locale.js?v=2"></script>
+  <script src="./js/map-locale.js?v=3"></script>
   <script src="./js/site-config.js?v=3"></script>
-  <script src="./js/discovery.js?v=4"></script><script src="./js/map-core.js?v=2"></script><script src="./js/script.js?v=43"></script>
+  <script src="./js/discovery.js?v=5"></script><script src="./js/map-core.js?v=2"></script><script src="./js/script.js?v=44"></script>
 </body>
 </html>

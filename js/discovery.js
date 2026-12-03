@@ -5,7 +5,7 @@ window.initMapDiscovery = function () {
   function render() {
     if (!map) return;
     const bounds = map.getBounds(), counts = new Map();
-    const term = $('search').value.trim().toLocaleLowerCase();
+    const term = activeSearchTerm();
     for (const place of places) {
       if (!bounds.contains([place.lat,place.lng]) || !matchesFilters(place, term)) continue;
       counts.set(place.workId,(counts.get(place.workId)||0)+1);
@@ -27,7 +27,7 @@ window.initMapDiscovery = function () {
     }
   }
   function applySelection() {
-    selectedSeries='all';browseMode='popular';selectedPlace=null;selectedSceneId=null;groupViewInitialized=false;
+    searchOpen=true;selectedSeries='all';browseMode='popular';selectedPlace=null;selectedSceneId=null;groupViewInitialized=false;
     hideDetail();map?.closePopup();renderList();renderMarkers();render();saveView(true);
   }
   list.addEventListener('click',event=>{

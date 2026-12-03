@@ -37,7 +37,7 @@ def wait(code):
 
 cmd('Emulation.setDeviceMetricsOverride', {'width': 1440, 'height': 1000, 'deviceScaleFactor': 1, 'mobile': False})
 cmd('Page.navigate', {'url': base})
-wait("typeof markers !== 'undefined' && markers.size > 0 && map")
+wait("typeof window.renderMapDiscovery==='function' && markers.size > 0 && map")
 # The overview must frame Korea even when the catalogue contains overseas shoots.
 def korea_in_view():
     return ev("""[[37.5665,126.9780],[35.1796,129.0756]].every(ll => {
@@ -49,6 +49,8 @@ def korea_in_view():
     })""")
 
 assert korea_in_view()
+assert ev("document.body.dataset.sidebar==='idle' && $('place-list').hidden")
+ev("$('search').click()")
 assert ev("""series.every(work => {
   const card = document.querySelector(`[data-work="${work.id}"] .work-main small:last-child`);
   return card && parseInt(card.textContent, 10) === places.filter(p => p.workId === work.id).length;
@@ -94,7 +96,7 @@ wait("typeof markers !== 'undefined' && markers.size>0 && map")
 assert ev("!document.querySelector('.scene-thumbnail-marker')")
 ev("window.fixtureWork=selectedSeries;window.fixturePlaces=places.filter(p=>p.workId===fixtureWork);window.originalGroups=fixturePlaces.map(p=>p.group);fixturePlaces.forEach((p,i)=>p.group=i%2?'测试组乙':'测试组甲');renderList();")
 assert ev("document.querySelectorAll('[data-collapse]').length===2")
-assert ev("[...document.querySelectorAll('[data-collapse]')].every(b=>b.getAttribute('aria-expanded')==='true')")
+assert ev("[...document.querySelectorAll('[data-collapse]')].every((b,i)=>b.getAttribute('aria-expanded')===String(i===0))")
 ev("window.beforeIds=visiblePlaces().map(p=>p.id).join();window.beforeView=JSON.stringify([map.getCenter(),map.getZoom()]);document.querySelector('[data-collapse]').click()")
 assert ev("document.querySelector('[data-collapse]').getAttribute('aria-expanded')==='false'")
 assert ev("visiblePlaces().map(p=>p.id).join()===beforeIds && JSON.stringify([map.getCenter(),map.getZoom()])===beforeView")
@@ -115,11 +117,12 @@ wait("workTab==='group'")
 # A landmark in several episodes uses that episode's screenshot and never
 # appears under Ungrouped merely because another screenshot has no episode.
 ev("""window.sceneFixtureId=fixturePlaces[0].id;window.savedScenes=scenesByLandmark.get(sceneFixtureId);
-scenesByLandmark.set(sceneFixtureId,[{episode:1,image:'./assets/episode-one.jpg'},{episode:2,image:'./assets/episode-two.jpg'},{episode:null,image:'./assets/unassigned.jpg'}]);
+window.episodeImages=[...new Set(catalog.scenes.map(s=>s.image).filter(url=>url?.startsWith('./assets/')))].slice(0,3);
+scenesByLandmark.set(sceneFixtureId,episodeImages.map((image,i)=>({episode:[1,2,null][i],image})));
 document.querySelector('[data-work-tab=episode]').click();""")
 assert ev("""[1,2].every(n=>{
 const heading=[...document.querySelectorAll('[data-collapse]')].find(b=>b.dataset.collapse===`第 ${n} 集`);
-return heading?.nextElementSibling.querySelector(`[data-place="${sceneFixtureId}"] img`)?.getAttribute('src')===`./assets/episode-${n===1?'one':'two'}.jpg`;
+return episodeImages.length===3 && heading?.nextElementSibling.querySelector(`[data-place="${sceneFixtureId}"] img`)?.getAttribute('src')===episodeImages[n-1];
 })""")
 assert ev("![...document.querySelectorAll('[data-collapse]')].find(b=>b.dataset.collapse==='未分组')?.nextElementSibling.querySelector(`[data-place=\"${sceneFixtureId}\"]`)")
 ev("scenesByLandmark.set(sceneFixtureId,savedScenes||[]);document.querySelector('[data-work-tab=group]').click()")
