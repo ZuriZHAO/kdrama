@@ -49,7 +49,7 @@ let galleryImages = [];
 let galleryIndex = 0;
 let galleryPlaceId = null;
 let streetMapReady = false;
-let fullMapBounds = null;
+let koreaBounds = null;
 const markers = new Map();
 const seriesById = Object.fromEntries(series.map(item => [item.id, item]));
 const placesById = Object.fromEntries(places.map(item => [item.id, item]));
@@ -69,7 +69,8 @@ function inGeometry(lng, lat, geometry) {
 }
 const regionByPlace = new Map(places.map(place => [place.id, place.region || regionFeatures.find(feature => inGeometry(place.lng, place.lat, feature.geometry))?.properties?.name || 'overseas']));
 const approvedUpdates = Array.isArray(catalog.updates) ? catalog.updates : [];
-const updatedAtByWork = new Map();
+const updatedAtByWork = new Map(series.filter(work => work.locationsUpdatedAt)
+  .map(work => [work.id, work.locationsUpdatedAt]));
 for (const update of approvedUpdates) {
   const workId = update.workId || placesById[update.landmarkId]?.workId;
   if (workId && update.reviewedAt && (!updatedAtByWork.has(workId) || updatedAtByWork.get(workId) < update.reviewedAt)) updatedAtByWork.set(workId, update.reviewedAt);
@@ -282,8 +283,9 @@ function renderList() {
       const screenshots = workPlaces.reduce((n, place) => n + (scenesByLandmark.get(place.id) || []).filter(scene => sceneImageUrl(scene)).length, 0);
       const poster = safePosterUrl(work.poster);
       const type = workType(work);
-      return `<button type="button" class="work-card" data-work="${escapeHtml(work.id)}" aria-label="查看${escapeHtml(work.title)}，${workTypeLabels[type]}"><span class="work-accent" style="background:${safeColor(work.color)}"></span><span class="work-poster" style="background:${safeColor(work.color)}">${poster ? `<img src="${escapeHtml(poster)}" alt="" loading="lazy">` : `<span>${escapeHtml(work.title.slice(0, 2))}</span>`}</span><span class="work-main"><strong>${escapeHtml(work.title)}</strong><small>${escapeHtml(work.original)}</small><small>${workPlaces.length}取景地 · ${screenshots}截图</small></span><span class="work-type work-type-${type}">${workTypeLabels[type]}</span><span class="work-arrow" aria-hidden="true">›</span></button>`;
-    }).join('') : `<div class="empty-state">${browseMode === 'recent' && !selectedRegion ? '还没有审核通过的更新投稿。' : '没有找到相关作品。'}</div>`;
+      const counts = `${workPlaces.length} 处取景地${screenshots ? ` · ${screenshots} 张截图` : ''}`;
+      return `<button type="button" class="work-card" data-work="${escapeHtml(work.id)}" aria-label="查看${escapeHtml(work.title)}，${counts}，${workTypeLabels[type]}"><span class="work-accent" style="background:${safeColor(work.color)}"></span><span class="work-poster" style="background:${safeColor(work.color)}">${poster ? `<img src="${escapeHtml(poster)}" alt="" loading="lazy">` : `<span>${escapeHtml(work.title.slice(0, 2))}</span>`}</span><span class="work-main"><strong>${escapeHtml(work.title)}</strong><small>${escapeHtml(work.original)}</small><small>${counts}</small></span><span class="work-type work-type-${type}">${workTypeLabels[type]}</span><span class="work-arrow" aria-hidden="true">›</span></button>`;
+    }).join('') : `<div class="empty-state">${browseMode === 'recent' && !selectedRegion ? '没有找到近期更新的作品。' : '没有找到相关作品。'}</div>`;
     $('place-list').querySelectorAll('[data-work]').forEach(button => button.addEventListener('click', () => selectWork(button.dataset.work)));
     return;
   }
@@ -473,7 +475,7 @@ function mapViewPadding() {
 function fitVisible() {
   if (!map) return;
   const filtered=visiblePlaces(),options={...mapViewPadding(),animate:true};
-  if(selectedSeries==='all'&&!selectedWorkIds.size&&!selectedRegion&&!$('search').value.trim()&&fullMapBounds)map.fitBounds(fullMapBounds,options);
+  if(selectedSeries==='all'&&!selectedWorkIds.size&&!selectedRegion&&!favoritesOnly&&!$('search').value.trim()&&koreaBounds)map.fitBounds(koreaBounds,options);
   else if(filtered.length===1)map.fitBounds(L.latLngBounds([[filtered[0].lat,filtered[0].lng]]),{...options,maxZoom:streetMapReady?15:9});
   else if(filtered.length>1)map.fitBounds(L.latLngBounds(filtered.map(p=>[p.lat,p.lng])).pad(.15),{...options,maxZoom:selectedSeries==='all'?9:14});
 }
@@ -741,8 +743,7 @@ function initMap() {
   map.createPane('fallbackPane').style.zIndex = 180;
   L.geoJSON(geography.neighbors,{pane:'fallbackPane',interactive:false,style:{color:'#bbc8c1',weight:1,fillColor:'#d9e0d9',fillOpacity:1}}).addTo(map);
   const regions = L.geoJSON(geography.regions,{pane:'fallbackPane',interactive:false,style:{color:'#aebfb3',weight:1.15,fillColor:'#f4f0e7',fillOpacity:1}}).addTo(map);
-  fullMapBounds = regions.getBounds().pad(.12);
-  for (const place of places) fullMapBounds.extend([place.lat, place.lng]);
+  koreaBounds = regions.getBounds();
   const cityLabels = [
     ['首尔',37.5665,126.9780],['仁川',37.4563,126.7052],['江陵',37.7519,128.8761],
     ['大田',36.3504,127.3845],['大邱',35.8714,128.6014],['浦项',36.0190,129.3435],
@@ -762,7 +763,7 @@ function initMap() {
   });
   const attribution = L.control.attribution({prefix:false}).addAttribution('地图边界：Natural Earth / geoBoundaries').addTo(map);
   renderMarkers();
-  map.fitBounds(fullMapBounds,{padding:[28,28],animate:false});
+  map.fitBounds(koreaBounds,{...mapViewPadding(),animate:false});
   let viewTimer;
   map.on('moveend', () => { clearTimeout(viewTimer); viewTimer=setTimeout(() => saveView(),0); renderMarkers(); });
   map.on('zoomend', renderMarkers);

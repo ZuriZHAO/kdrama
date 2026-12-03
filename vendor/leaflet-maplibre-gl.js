@@ -49,7 +49,13 @@
 			if (!this._container) this._initContainer();
 			var paneName = this.getPaneName();
 			map.getPane(paneName).appendChild(this._container);
-			this._initGL();
+			try {
+				this._initGL();
+			} catch (error) {
+				// Leaflet has already registered this layer and its zoom handlers.
+				map.removeLayer(this);
+				throw error;
+			}
 			this._offset = this._map.containerPointToLayerPoint([0, 0]);
 			if (map.options.zoomAnimation) L.DomEvent.on(map._proxy, L.DomUtil.TRANSITION_END, this._transitionEnd, this);
 		},
@@ -57,7 +63,7 @@
 			if (this._map._proxy && this._map.options.zoomAnimation) L.DomEvent.off(this._map._proxy, L.DomUtil.TRANSITION_END, this._transitionEnd, this);
 			var paneName = this.getPaneName();
 			map.getPane(paneName).removeChild(this._container);
-			this._glMap.remove();
+			if (this._glMap) this._glMap.remove();
 			this._glMap = null;
 		},
 		getEvents: function() {

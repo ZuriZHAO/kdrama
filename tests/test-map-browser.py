@@ -38,23 +38,53 @@ def wait(code):
 cmd('Emulation.setDeviceMetricsOverride', {'width': 1440, 'height': 1000, 'deviceScaleFactor': 1, 'mobile': False})
 cmd('Page.navigate', {'url': base})
 wait("typeof markers !== 'undefined' && markers.size > 0 && map")
+# The overview must frame Korea even when the catalogue contains overseas shoots.
+def korea_in_view():
+    return ev("""[[37.5665,126.9780],[35.1796,129.0756]].every(ll => {
+      const p=map.latLngToContainerPoint(ll), rect=$('map').getBoundingClientRect();
+      const sidebar=document.querySelector('.sidebar').getBoundingClientRect();
+      const x=rect.left+p.x, y=rect.top+p.y;
+      return map.getZoom()>=5 && map.getBounds().contains(ll)
+        && !(x>=sidebar.left && x<sidebar.right && y>=sidebar.top && y<sidebar.bottom);
+    })""")
+
+assert korea_in_view()
+assert ev("""series.every(work => {
+  const card = document.querySelector(`[data-work="${work.id}"] .work-main small:last-child`);
+  return card && parseInt(card.textContent, 10) === places.filter(p => p.workId === work.id).length;
+})""")
+ev("document.querySelector('[data-browse=recent]').click()")
+assert ev("""places.filter(p => /^(kcisa-|research-)/.test(p.id))
+  .every(p => document.querySelector(`[data-work="${p.workId}"]`))""")
+overseas = ev("places.find(p => p.lng < 0).id")
+cmd('Page.navigate', {'url': base + '#place=' + overseas})
+wait("typeof selectedPlace !== 'undefined' && selectedPlace===" + json.dumps(overseas) + " && map.getBounds().contains(markers.get(selectedPlace).getLatLng())")
+cmd('Emulation.setDeviceMetricsOverride', {'width':390,'height':844,'deviceScaleFactor':1,'mobile':True})
+cmd('Page.navigate', {'url': base})
+wait("typeof window.renderMapDiscovery==='function' && map.getSize().x===390")
+assert korea_in_view()
+ev("map.setView([50,-50],2,{animate:false});$('reset-map').click()")
+wait("map.getZoom()>=5 && map.getBounds().contains([37.5665,126.978])")
+assert korea_in_view()
+cmd('Emulation.setDeviceMetricsOverride', {'width':1440,'height':1000,'deviceScaleFactor':1,'mobile':False})
+cmd('Page.navigate', {'url': base})
+wait("typeof window.renderMapDiscovery==='function' && map.getSize().x===1440")
 # Dense areas must keep one independent marker per landmark at every zoom.
 for zoom in [5, 10, 15]:
     ev(f"map.setView([37.55,126.99],{zoom},{{animate:false}});renderMarkers()")
-    time.sleep(.3)
     assert ev("document.querySelectorAll('.cluster-marker,.cluster-list').length===0")
-    assert ev("""visiblePlaces().filter(p=>map.getBounds().pad(.2).contains([p.lat,p.lng])).every(p=>{
+    wait("""!markerFrame && visiblePlaces().filter(p=>map.getBounds().pad(.2).contains([p.lat,p.lng])).every(p=>{
       const marker=markers.get(p.id), at=marker.getLatLng();
       return map.hasLayer(marker) && at.lat===p.lat && at.lng===p.lng && marker.getElement().textContent==='';
     })""")
 assert ev("[...document.querySelectorAll('.pin')].every(p=>p.getBoundingClientRect().width<=10)")
 # Use temporary browser-only group labels, never modify the published catalogue.
-ev("""window.fixtureWork=places.find(p=>places.filter(x=>x.workId===p.workId).length>=3).workId;
+ev("""window.fixtureWork=places.find(p=>(scenesByLandmark.get(p.id)||[]).some(scene=>sceneImageUrl(scene))
+  && places.filter(x=>x.workId===p.workId).length>=3).workId;
 window.fixturePlaces=places.filter(p=>p.workId===fixtureWork);
 window.originalGroups=fixturePlaces.map(p=>p.group);
 fixturePlaces.forEach((p,i)=>p.group=i%2?'测试组乙':'测试组甲');selectWork(fixtureWork);""")
-time.sleep(1)
-assert ev("thumbnailsOn && document.querySelectorAll('.scene-thumbnail-marker').length>0")
+wait("thumbnailsOn && document.querySelectorAll('.scene-thumbnail-marker').length>0")
 ev("$('thumbnail-toggle').click()")
 time.sleep(.3)
 assert ev("!thumbnailsOn && !document.querySelector('.scene-thumbnail-marker') && !!document.querySelector('.pin')")
