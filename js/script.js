@@ -63,8 +63,14 @@ let koreaBounds = null;
 const markers = new Map();
 const seriesById = Object.fromEntries(series.map(item => [item.id, item]));
 const placesById = Object.fromEntries(places.map(item => [item.id, item]));
-const regionLabels = {Seoul:'首尔市',Busan:'釜山市',Daegu:'大邱市',Incheon:'仁川市',Gwangju:'光州市',Daejeon:'大田市',Ulsan:'蔚山市',Sejong:'世宗市',Gyeonggi:'京畿道',Gangwon:'江原特别自治道','North Chungcheong':'忠清北道','South Chungcheong':'忠清南道','North Jeolla':'全北特别自治道','South Jeolla':'全罗南道','North Gyeongsang':'庆尚北道','South Gyeongsang':'庆尚南道',Jeju:'济州特别自治道',overseas:'韩国境外'};
+const regionLabels = {Seoul:'首尔市',Busan:'釜山市',Daegu:'大邱市',Incheon:'仁川市',Gwangju:'光州市',Daejeon:'大田市',Ulsan:'蔚山市',Sejong:'世宗市',Gyeonggi:'京畿道',Gangwon:'江原道','North Chungcheong':'忠清北道','South Chungcheong':'忠清南道','North Jeolla':'全罗北道','South Jeolla':'全罗南道','North Gyeongsang':'庆尚北道','South Gyeongsang':'庆尚南道',Jeju:'济州岛',overseas:'韩国境外'};
 const regionNames = Object.fromEntries(Object.entries(regionLabels).map(([key,label]) => [key,tr(label)]));
+function regionSelected(key) {
+  return (selectedRegion || '').split(',').includes(key);
+}
+function selectedRegionLabel() {
+  return (selectedRegion || '').split(',').filter(Boolean).map(key => regionNames[key]).join('、');
+}
 function regionForQuery(value) {
   const term = value.trim().toLocaleLowerCase();
   return Object.keys(regionLabels).find(key => {
@@ -126,7 +132,7 @@ function textMatches(place, term) {
 
 function matchesFilters(place, term) {
   return selectedTypes.has(workType(seriesById[place.workId]))
-    && (!selectedRegion || regionByPlace.get(place.id) === selectedRegion)
+    && (!selectedRegion || regionSelected(regionByPlace.get(place.id)))
     && (!favoritesOnly || favoriteIds.has(place.id))
     && (selectedRegion || !term || textMatches(place, term));
 }
@@ -315,7 +321,7 @@ const workTypeLabels = {drama:tr("电视剧"),movie:tr("电影"),variety:tr("综
 
 
 function workCardContent(work) {
-  const locations = (placesByWork.get(work.id) || []).filter(p => (!selectedRegion || regionByPlace.get(p.id) === selectedRegion) && (!favoritesOnly || favoriteIds.has(p.id)));
+  const locations = (placesByWork.get(work.id) || []).filter(p => (!selectedRegion || regionSelected(regionByPlace.get(p.id))) && (!favoritesOnly || favoriteIds.has(p.id)));
   const stills = locations.reduce((count, p) => count + (scenesByLandmark.get(p.id) || []).filter(scene => sceneImageUrl(scene)).length, 0);
   const counts = tr('{0}取景地 · {1}截图', locations.length, stills);
   const title = escapeHtml(workTitle(work)), color = safeColor(work.color), poster = safePosterUrl(work.poster), type = workType(work);
@@ -344,8 +350,8 @@ function renderList() {
   $('back-to-works').hidden = showingWorks;
   $('work-header').hidden = showingWorks;
   $('work-tabs').hidden = showingWorks;
-  $('list-title').textContent = selectedRegion ? regionNames[selectedRegion] : tr('作品');
-  document.querySelectorAll('[data-region]').forEach(button => button.setAttribute('aria-pressed',String(button.dataset.region === selectedRegion)));
+  $('list-title').textContent = selectedRegion ? selectedRegionLabel() : tr('作品');
+  document.querySelectorAll('[data-region]').forEach(button => button.setAttribute('aria-pressed',String(regionSelected(button.dataset.region))));
   document.querySelectorAll('[data-browse]').forEach(button => button.classList.toggle('active', button.dataset.browse === browseMode));
   document.querySelectorAll('[data-work-tab]').forEach(button => button.classList.toggle('active', button.dataset.workTab === workTab));
   if (showingWorks) {
@@ -502,7 +508,7 @@ function focusPlace(id, record = true, sceneId = null) {
   selectedTypes.add(workType(seriesById[place.workId]));
   if (selectedWorkIds.size) selectedWorkIds.add(place.workId);
   if (selectedSeries !== place.workId) { selectedSeries = place.workId; groupViewInitialized = false; collapsedGroups.clear(); }
-  if (selectedRegion && regionByPlace.get(id) !== selectedRegion) selectedRegion = null;
+  if (selectedRegion && !regionSelected(regionByPlace.get(id))) selectedRegion = null;
   if (favoritesOnly && !favoriteIds.has(id)) favoritesOnly = false;
   const scene = sceneForPlace(place, sceneId || (selectedPlace === id ? selectedSceneId : null));
   selectedPlace = id; selectedSceneId = scene?.id || null;
@@ -603,7 +609,7 @@ function restoreView() {
   if (selectedPlace) selectedSceneId = sceneForPlace(placesById[selectedPlace],p.get('scene'))?.id || null;
   selectedWorkIds.clear();(p.get('works')||'').split(',').filter(id=>Object.hasOwn(seriesById,id)).forEach(id=>selectedWorkIds.add(id));
   if(selectedPlace && selectedWorkIds.size)selectedWorkIds.add(placesById[selectedPlace].workId);
-  selectedRegion=Object.hasOwn(regionNames,p.get('region')) || p.get('region')==='overseas' ? p.get('region') : null;
+  selectedRegion=(p.get('region') || '').split(',').filter(key => Object.hasOwn(regionNames,key)).join(',') || null;
   browseMode = p.get('browse') === 'recent' ? 'recent' : 'popular';
   searchOpen = p.get('search') === '1' || !!(selectedRegion || p.get('q') || selectedWorkIds.size || browseMode === 'recent' || p.get('browse') === 'regions' || p.get('fav') === '1');
   workTab=p.get('tab')==='episode'?'episode':'group'; groupViewInitialized=false;
@@ -617,7 +623,7 @@ function restoreView() {
   for (const id of selectedWorkIds) if (!selectedTypes.has(workType(seriesById[id]))) selectedWorkIds.delete(id);
   panelMode=['collapsed','half','expanded'].includes(p.get('panel'))?p.get('panel'):'half';
   collapsedGroups.clear();try {const keys=JSON.parse(p.get('collapsed'));if(Array.isArray(keys)){groupViewInitialized=true;keys.filter(k=>typeof k==='string').slice(0,300).forEach(k=>collapsedGroups.add(k));}}catch{}
-  $('search').value = selectedRegion && selectedSeries === 'all' ? regionNames[selectedRegion] : p.get('q') || '';
+  $('search').value = selectedRegion && selectedSeries === 'all' ? selectedRegionLabel() : p.get('q') || '';
   if (!selectedRegion) selectedRegion = regionForQuery($('search').value);
   syncControls();render();
   const lat=Number(p.get('mLat')),lng=Number(p.get('mLng')),zoom=Number(p.get('mZoom'));
@@ -712,7 +718,7 @@ function openPlace(id) {
     selectedSeries = place.workId;
     groupViewInitialized = false;
   }
-  if (selectedRegion && regionByPlace.get(id) !== selectedRegion) selectedRegion = null;
+  if (selectedRegion && !regionSelected(regionByPlace.get(id))) selectedRegion = null;
   if (favoritesOnly && !favoriteIds.has(id)) favoritesOnly = false;
   const scene = sceneForPlace(place);
   selectedPlace = id; selectedSceneId = scene?.id || null;
@@ -882,7 +888,7 @@ function openSearch() {
 function updateSearch(region = null, push = false) {
   clearTimeout(searchTimer);
   searchOpen = true; selectedRegion = region || regionForQuery($('search').value);
-  if (region) $('search').value = regionNames[region];
+  if (region) $('search').value = selectedRegionLabel();
   selectedSeries = 'all'; selectedWorkIds.clear(); selectedPlace = null; selectedSceneId = null;
   browseMode = 'popular'; groupViewInitialized = false;
   hideDetail(); map?.closePopup(); render(); fitVisible(); window.renderMapDiscovery?.(); saveView(push);
@@ -900,7 +906,12 @@ $('clear-search').addEventListener('click', () => { $('search').value = ''; upda
 $('region-tags').innerHTML = Object.entries(regionNames).map(([id,label]) => `<button type="button" data-region="${escapeHtml(id)}" aria-pressed="false">${escapeHtml(label)}</button>`).join('');
 $('region-tags').addEventListener('click', event => {
   const button = event.target.closest('[data-region]');
-  if (button) updateSearch(button.dataset.region,true);
+  if (!button) return;
+  const regions = new Set((selectedRegion || '').split(',').filter(Boolean));
+  if (regions.has(button.dataset.region)) regions.delete(button.dataset.region);
+  else regions.add(button.dataset.region);
+  $('search').value = '';
+  updateSearch([...regions].join(',') || null, true);
 });
 $('place-list').addEventListener('click', event => {
   const button = event.target.closest('[data-work],[data-place]');
@@ -949,7 +960,7 @@ $('route-dialog').addEventListener('click', event => { if (event.target === $('r
 $('back-to-works').addEventListener('click', () => {
   selectedSeries = 'all'; selectedPlace = null; selectedSceneId = null; groupViewInitialized = false;
   searchOpen = Boolean($('search').value || selectedRegion || selectedWorkIds.size || favoritesOnly);
-  if (selectedRegion) $('search').value = regionNames[selectedRegion];
+  if (selectedRegion) $('search').value = selectedRegionLabel();
   hideDetail(); map?.closePopup(); render();
   if (!selectedWorkIds.size) fitVisible();
   saveView(true);

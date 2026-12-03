@@ -8,7 +8,7 @@
   <title>Kdrama · 韩国影视综艺取景地地图</title>
   <link rel="stylesheet" href="./vendor/leaflet.css" />
   <link rel="stylesheet" href="./vendor/maplibre-gl.css" />
-  <link rel="stylesheet" href="./css/styles.css?v=36" />
+  <link rel="stylesheet" href="./css/styles.css?v=37" />
 <script src="./js/image-fallback.js?v=1" defer></script></head>
 <body>
   <main id="explore" class="map-app">
@@ -17,14 +17,18 @@
       <div id="map-fallback" class="map-fallback" hidden>地图脚本未能加载，请查看地点列表。</div>
       <section id="map-discovery" class="map-discovery collapsed" aria-label="当前地图视野内的作品"><div class="discovery-heading"><span id="discovery-summary">当前视野内的作品</span><button id="discovery-clear" type="button" hidden>清除选择</button><button id="discovery-toggle" type="button" aria-expanded="false" aria-controls="discovery-content">展开</button></div><div id="discovery-content"><div id="discovery-works" class="discovery-works"></div><p id="discovery-empty" hidden>这一带暂无符合条件的作品，试试移动或缩小地图。</p></div></section>
       <div class="map-status"><span class="live-dot"></span><span id="map-source">正在加载街道地图</span></div>
-      <header class="sidebar-head"><a class="brand" href="#explore" aria-label="Kdrama，返回地图"><span class="brand-mark">✦</span><span>Kdrama<small>影视综艺取景地地图</small></span></a><div class="sidebar-actions"><button id="open-route" class="submit-link" type="button">我的行程</button><a class="submit-link" href="./submit.html">投稿地点</a></div></header>
       <div class="map-tools">
-        <div class="map-options">
-          <div role="group" aria-label="界面语言">
-            <button type="button" data-map-language="zh" lang="zh-CN" aria-pressed="true">中文</button>
-            <button type="button" data-map-language="ko" lang="ko" aria-pressed="false">한국어</button>
-            <button type="button" data-map-language="en" lang="en" aria-pressed="false">English</button>
+        <header class="top-navigation">
+          <a class="brand" href="#explore" aria-label="Kdrama，返回地图">Kdrama</a>
+          <button id="open-route" class="submit-link" type="button">我的行程</button>
+          <a class="submit-link" href="./submit.html">投稿地点</a>
+          <div class="language-options" role="group" aria-label="界面语言">
+            <button type="button" data-map-language="zh" lang="zh-CN" aria-label="中文" aria-pressed="true">中</button>
+            <button type="button" data-map-language="ko" lang="ko" aria-label="한국어" aria-pressed="false">한</button>
+            <button type="button" data-map-language="en" lang="en" aria-label="English" aria-pressed="false">EN</button>
           </div>
+        </header>
+        <div class="map-options">
           <div role="group" aria-label="作品类别">
             <button type="button" data-map-type="drama" aria-pressed="true">电视剧</button>
             <button type="button" data-map-type="movie" aria-pressed="true">电影</button>
@@ -59,8 +63,8 @@
   <script src="./vendor/leaflet-maplibre-gl.js?v=2"></script>
   <script src="./data/korea-map.js"></script>
   <script src="./data/catalog.js?v=18"></script>
-  <script src="./js/map-locale.js?v=3"></script>
+  <script src="./js/map-locale.js?v=4"></script>
   <script src="./js/site-config.js?v=3"></script>
-  <script src="./js/discovery.js?v=5"></script><script src="./js/map-core.js?v=2"></script><script src="./js/script.js?v=45"></script>
+  <script src="./js/discovery.js?v=5"></script><script src="./js/map-core.js?v=2"></script><script src="./js/script.js?v=46"></script>
 </body>
 </html>

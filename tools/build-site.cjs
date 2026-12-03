@@ -11,7 +11,7 @@ fs.mkdirSync(dist, { recursive: true });
 const catalogScript = fs.readFileSync(path.join(root, 'data/catalog.js'), 'utf8');
 const catalogVersion = createHash('sha256').update(catalogScript).digest('hex').slice(0, 16);
 for (const name of ['index.html', 'submit.html', 'review.html', 'manage.html', 'compare.html']) {
-  const html = fs.readFileSync(path.join(root, name), 'utf8');
+  const html = fs.readFileSync(path.join(root, name === 'index.html' ? name : 'pages/' + name), 'utf8');
   fs.writeFileSync(path.join(dist, name), html.replace(/(src="(?:\.\/)?data\/catalog\.js)(?:\?[^"]*)?"/g, `$1?v=${catalogVersion}"`));
 }
 for (const folder of ['js', 'css']) fs.cpSync(path.join(root, folder), path.join(dist, folder), { recursive: true });

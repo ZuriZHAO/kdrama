@@ -28,16 +28,16 @@ def toggle(category):
 
 def check_toolbar():
     assert ev("""(() => {
-      const toolbar = document.querySelector('.map-options');
-      const buttons = [...toolbar.querySelectorAll('button')];
-      const rect = toolbar.getBoundingClientRect();
+      const toolbar = document.querySelector('.map-tools');
+      const buttons = [...toolbar.querySelectorAll('[data-map-language], [data-map-type]')];
+      const rect = document.querySelector('.map-options').getBoundingClientRect();
       const discovery = document.querySelector('.map-discovery').getBoundingClientRect();
       const languages = [...toolbar.querySelectorAll('[data-map-language]')].map(b => b.getBoundingClientRect());
       const types = [...toolbar.querySelectorAll('[data-map-type]')].map(b => b.getBoundingClientRect());
       return languages.length === 3 && types.length === 3 && buttons.length === 6 && !toolbar.querySelector('input, select, details')
         && languages[0].bottom < types[0].top
         && [languages, types].every(row => row.every((r, i) => r.top === row[0].top && (i === 0 || r.left >= row[i-1].right)))
-        && rect.bottom <= document.querySelector('#nearby-button').getBoundingClientRect().top
+        && types[0].bottom <= document.querySelector('#nearby-button').getBoundingClientRect().top
         && rect.left >= 0 && rect.right <= innerWidth
         && (discovery.left >= rect.right || discovery.right <= rect.left || discovery.top >= rect.bottom)
         && buttons.every(button => {

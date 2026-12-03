@@ -8,7 +8,7 @@
 2. 在页面里填作品、地点、场景、集数与图片，选中后会生成预填正文。
 3. 点「前往 GitHub 完成投稿」，把图片放进对应区块后提交 Issue。
 
-投稿正文由网站按固定结构生成，[`tools/import-issue.cjs`](tools/import-issue.cjs) 依赖这个结构解析。手写或改动标题、编号区块、图片区块的格式会导致自动导入失败。投稿先进待审核区，维护者添加 `publish-approved` 标签后才会发布。
+投稿正文由网站按固定结构生成，[`tools/import-issue.cjs`](../tools/import-issue.cjs) 依赖这个结构解析。手写或改动标题、编号区块、图片区块的格式会导致自动导入失败。投稿先进待审核区，维护者添加 `publish-approved` 标签后才会发布。
 
 ## 报错与更正
 

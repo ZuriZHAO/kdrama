@@ -314,3 +314,25 @@ body[data-sidebar="idle"] .searchbox { margin:0; border:0; background:white; }
 .route-map-notice {position:absolute;bottom:55px;left:385px;z-index:500;background:#fff;padding:9px;border-radius:6px;font-size:11px;max-width:calc(100% - 400px);}
 .route-map-notice button {border:0;background:transparent;color:var(--accent);}
 @media(max-width:740px){.route-map-notice{left:10px;max-width:calc(100% - 20px);bottom:50px;}}
+
+/* Compact navigation and multi-region selection. */
+.top-navigation { display:flex; align-items:center; gap:10px; padding:7px 10px; background:#ffffffed; border-radius:7px; box-shadow:0 2px 12px #24313a20; }
+.top-navigation .brand { font-size:14px; }
+.top-navigation .submit-link { padding:2px; border:0; background:transparent; font-size:11px; }
+.language-options { display:flex; gap:7px; }
+.language-options button { padding:2px; border:0; background:transparent; color:#839095; font-size:11px; }
+.language-options button[aria-pressed="true"] { color:var(--accent); font-weight:700; }
+#region-tags { display:flex; flex-wrap:wrap; gap:2px 10px; padding:3px 12px 9px; }
+#region-tags button { border:0; background:transparent; padding:3px 0; font-size:11px; color:#7a858b; }
+#region-tags button:hover, #region-tags button[aria-pressed="true"] { background:transparent; color:var(--accent); }
+#region-tags button[aria-pressed="true"] { font-weight:700; }
+.map-discovery { top:112px; }
+@media (max-width:740px) {
+  .top-navigation { gap:7px; padding:5px 7px; }
+  .top-navigation .brand { font-size:12px; }
+  .top-navigation .submit-link { font-size:10px; }
+  .language-options { gap:5px; }
+  .language-options button { font-size:10px; }
+  body[data-sidebar="idle"] .sidebar { top:46px; }
+  .map-discovery { top:98px; }
+}
