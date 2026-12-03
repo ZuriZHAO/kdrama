@@ -7,8 +7,8 @@ def search(term):
     ev("document.querySelector('#search').value=" + json.dumps(term) + ";document.querySelector('#search').dispatchEvent(new Event('input'))")
     wait("new URL(location).searchParams.get('q')===" + json.dumps(term))
 
-def check_cards_match(expected):
-    return ev("""(() => {
+def wait_for_cards(expected):
+    wait("""(() => {
       const expectedIDs = new Set(series.filter(w=>""" + expected + """).map(w=>w.id));
       const cards = [...document.querySelectorAll('.work-card')];
       return cards.length===expectedIDs.size && cards.every(el=>expectedIDs.has(el.dataset.work));
@@ -32,13 +32,17 @@ def check_toolbar():
       const buttons = [...toolbar.querySelectorAll('button')];
       const rect = toolbar.getBoundingClientRect();
       const discovery = document.querySelector('.map-discovery').getBoundingClientRect();
-      return buttons.length === 6 && !toolbar.querySelector('input, select, details')
+      const languages = [...toolbar.querySelectorAll('[data-map-language]')].map(b => b.getBoundingClientRect());
+      const types = [...toolbar.querySelectorAll('[data-map-type]')].map(b => b.getBoundingClientRect());
+      return languages.length === 3 && types.length === 3 && buttons.length === 6 && !toolbar.querySelector('input, select, details')
+        && languages[0].bottom < types[0].top
+        && [languages, types].every(row => row.every((r, i) => r.top === row[0].top && (i === 0 || r.left >= row[i-1].right)))
+        && rect.bottom <= document.querySelector('#nearby-button').getBoundingClientRect().top
         && rect.left >= 0 && rect.right <= innerWidth
         && (discovery.left >= rect.right || discovery.right <= rect.left || discovery.top >= rect.bottom)
         && buttons.every(button => {
           const r = button.getBoundingClientRect();
-          return r.top === buttons[0].getBoundingClientRect().top
-            && document.elementFromPoint(r.left + r.width/2, r.top + r.height/2) === button;
+          return document.elementFromPoint(r.left + r.width/2, r.top + r.height/2) === button;
         });
     })()""")
 
@@ -49,22 +53,22 @@ cmd('Page.navigate',{'url':base.split('?')[0]+'?lang=zh'})
 wait("typeof window.renderMapDiscovery==='function' && document.querySelectorAll('.work-card').length===154")
 assert ev("!!document.querySelector('.brand') && document.querySelector('.brand').textContent.includes('Kdrama') && !$('reset-map') && !$('thumbnail-toggle')")
 assert ev("series.every(w=>w.title && w.original && w.titleEn)")
-for width in [1440, 1051, 741, 390, 320]:
+for width in [1440, 901, 900, 741, 740, 421, 420, 390, 320]:
     cmd('Emulation.setDeviceMetricsOverride', {'width':width,'height':844,'deviceScaleFactor':1,'mobile':width<=740})
     check_toolbar()
 assert ev("document.querySelectorAll('[data-map-type][aria-pressed=true]').length===3")
 assert ev("document.querySelector('.work-card').dataset.work==='love-in-disguise'")
 for term in ['我的有罪之人','伪装恋爱','나의 유죄인간','Love in Disguise']:
     search(term)
-    assert check_cards_match("w.id==='love-in-disguise'")
+    wait_for_cards("w.id==='love-in-disguise'")
     assert ev("document.querySelector('.work-main strong').textContent==='我的有罪之人'")
 for term in ['灵指', 'Spirit Fingers', '스피릿 핑거스']:
     search(term)
-    assert check_cards_match("w.id==='spirit-fingers'")
+    wait_for_cards("w.id==='spirit-fingers'")
     assert ev("document.querySelector('.work-main strong').textContent==='灵指'")
 for term in ['钢铁少女团', 'Iron Girls', '무쇠소녀단']:
     search(term)
-    assert check_cards_match("w.id.startsWith('iron-girls')")
+    wait_for_cards("w.id.startsWith('iron-girls')")
     assert ev("['钢铁少女团','钢铁少女团 第二季','钢铁少女团 第三季'].every(title=>[...document.querySelectorAll('.work-main strong')].some(el=>el.textContent===title))")
 for name, terms in [
     ('现在拨打的电话', ['现在拨打的电话', '您拨打的电话是', 'When the Phone Rings']),
@@ -76,23 +80,23 @@ for name, terms in [
         search(term)
         assert ev("[...document.querySelectorAll('.work-main strong')].some(el=>el.textContent===" + json.dumps(name) + ")")
 search('综艺')
-assert check_cards_match("workType(w)==='variety'")
+wait_for_cards("workType(w)==='variety'")
 assert ev("visiblePlaces().length>0 && visiblePlaces().every(p=>workType(seriesById[p.workId])==='variety')")
 search('电影')
-assert check_cards_match("workType(w)==='movie'")
+wait_for_cards("workType(w)==='movie'")
 ev("$('search').value='';$('search').dispatchEvent(new Event('input'))")
 wait("!new URL(location).searchParams.has('q')")
 toggle('drama')
-assert check_cards_match("workType(w)!=='drama'")
+wait_for_cards("workType(w)!=='drama'")
 assert ev("visiblePlaces().every(p=>workType(seriesById[p.workId])!=='drama') && [...markers].every(([id,m])=>!map.hasLayer(m)||workType(seriesById[placesById[id].workId])!=='drama')")
 assert ev("[...document.querySelectorAll('[data-discover-work]')].every(b=>workType(seriesById[b.dataset.discoverWork])!=='drama')")
 choose_language('ko')
 check_toolbar()
-assert check_cards_match("workType(w)!=='drama'")
+wait_for_cards("workType(w)!=='drama'")
 assert ev("document.querySelector('[data-browse=popular]').textContent==='인기 작품'")
 toggle('movie')
 toggle('variety')
-assert check_cards_match("false")
+wait_for_cards("false")
 assert ev("visiblePlaces().length===0 && !document.querySelector('[data-discover-work]')")
 toggle('drama')
 ev("document.querySelector('[data-work=love-in-disguise]').click()")
