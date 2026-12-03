@@ -1,5 +1,5 @@
 const catalog = window.KDRAMA_CATALOG;
-if (!catalog) throw new Error('取景地数据未能加载');
+if (!catalog) throw new Error(tr("取景地数据未能加载"));
 const series = catalog.works;
 const places = catalog.landmarks;
 const scenesByLandmark = new Map();
@@ -26,7 +26,16 @@ let workTab = 'group';
 let selectedPlace = null;
 let selectedSceneId = null;
 let favoritesOnly = false;
-let thumbnailsOn = true;
+const typeKeys = ['drama', 'movie', 'variety'];
+const selectedTypes = new Set(typeKeys);
+const typeTerms = {
+  drama: ['电视剧','電視劇','韩剧','韓劇','드라마','tv series','tv drama','drama','dramas','series'],
+  movie: ['电影','電影','영화','movie','movies','film','films'],
+  variety: ['综艺','綜藝','综艺节目','예능','예능 프로그램','variety','variety show','variety shows']
+};
+const workType = work => ['movie', 'variety'].includes(work.type) ? work.type : 'drama';
+const placesByWork = new Map(series.map(work => [work.id, []]));
+for (const place of places) placesByWork.get(place.workId)?.push(place);
 const favoriteIds = new Set((() => {
   try { const saved = JSON.parse(localStorage.getItem('kdrama-favorites') || '[]'); return Array.isArray(saved) ? saved.filter(id => typeof id === 'string').map(id=>catalog.redirects?.[id]||id) : []; }
   catch { return []; }
@@ -53,7 +62,7 @@ let koreaBounds = null;
 const markers = new Map();
 const seriesById = Object.fromEntries(series.map(item => [item.id, item]));
 const placesById = Object.fromEntries(places.map(item => [item.id, item]));
-const regionNames = {Seoul:'首尔特别市',Busan:'釜山广域市',Daegu:'大邱广域市',Incheon:'仁川广域市',Gwangju:'光州广域市',Daejeon:'大田广域市',Ulsan:'蔚山广域市',Sejong:'世宗特别自治市',Gyeonggi:'京畿道',Gangwon:'江原特别自治道','North Chungcheong':'忠清北道','South Chungcheong':'忠清南道','North Jeolla':'全北特别自治道','South Jeolla':'全罗南道','North Gyeongsang':'庆尚北道','South Gyeongsang':'庆尚南道',Jeju:'济州特别自治道'};
+const regionNames = {Seoul:tr("首尔特别市"),Busan:tr("釜山广域市"),Daegu:tr("大邱广域市"),Incheon:tr("仁川广域市"),Gwangju:tr("光州广域市"),Daejeon:tr("大田广域市"),Ulsan:tr("蔚山广域市"),Sejong:tr("世宗特别自治市"),Gyeonggi:tr("京畿道"),Gangwon:tr("江原特别自治道"),'North Chungcheong':tr("忠清北道"),'South Chungcheong':tr("忠清南道"),'North Jeolla':tr("全北特别自治道"),'South Jeolla':tr("全罗南道"),'North Gyeongsang':tr("庆尚北道"),'South Gyeongsang':tr("庆尚南道"),Jeju:tr("济州特别自治道")};
 const regionFeatures = window.KDRAMA_MAP_DATA?.regions?.features || [];
 function insideRing(lng, lat, ring) {
   let inside = false;
@@ -77,30 +86,59 @@ for (const update of approvedUpdates) {
 }
 for (const id of favoriteIds) if (!placesById[id]) favoriteIds.delete(id);
 
+function matchesTitle(work, term) {
+  return [work.title, work.original, work.titleEn, work.year, ...(work.aliases || [])]
+    .filter(Boolean).some(value => String(value).toLocaleLowerCase().includes(term));
+}
+
+function searchType(term) {
+  return typeKeys.find(type => typeTerms[type].includes(term));
+}
+
 function textMatches(place, term) {
-  const work = seriesById[place.workId];
+  const work = seriesById[place.workId], category = searchType(term);
+  if (category) return workType(work) === category;
+  if (matchesTitle(work, term)) return true;
   const scenes = scenesByLandmark.get(place.id) || [];
-  return [place.name,place.ko,place.city,place.address,work.title,work.original,work.year,...(work.aliases || []),...scenes.map(scene => scene.description)].join(' ').toLocaleLowerCase().includes(term);
+  return [place.name,place.ko,place.nameEn,place.romanized,place.city,areaLabel(place.city),place.address,...scenes.map(scene => scene.description)]
+    .join(' ').toLocaleLowerCase().includes(term);
+}
+
+function matchesFilters(place, term) {
+  return selectedTypes.has(workType(seriesById[place.workId]))
+    && (!selectedRegion || regionByPlace.get(place.id) === selectedRegion)
+    && (!favoritesOnly || favoriteIds.has(place.id))
+    && (!term || textMatches(place, term));
 }
 
 function visiblePlaces() {
   const term = $('search').value.trim().toLocaleLowerCase();
-  return places.filter(p => (selectedWorkIds.size ? selectedWorkIds.has(p.workId) : selectedSeries === 'all' || p.workId === selectedSeries) && (!selectedRegion || regionByPlace.get(p.id) === selectedRegion) && (!favoritesOnly || favoriteIds.has(p.id)) && (!term || textMatches(p,term)));
+  return places.filter(p => (selectedWorkIds.size ? selectedWorkIds.has(p.workId) : selectedSeries === 'all' || p.workId === selectedSeries) && matchesFilters(p, term));
 }
 
 function visibleWorks() {
-  const term = $('search').value.trim().toLocaleLowerCase();
-  return series.filter(work => (!selectedWorkIds.size || selectedWorkIds.has(work.id)) && (!selectedRegion || places.some(place => place.workId === work.id && regionByPlace.get(place.id) === selectedRegion))
-    && (!favoritesOnly || places.some(place => place.workId === work.id && favoriteIds.has(place.id)))
-    && (!term || [work.title, work.original, work.year, ...(work.aliases || [])].join(' ').toLocaleLowerCase().includes(term)
-    || places.some(place => place.workId === work.id && textMatches(place, term))));
+  const term = $('search').value.trim().toLocaleLowerCase(), category = searchType(term);
+  return series.filter(work => {
+    if (!selectedTypes.has(workType(work)) || (selectedWorkIds.size && !selectedWorkIds.has(work.id))) return false;
+    if (category && category !== workType(work)) return false;
+    if (!selectedRegion && !favoritesOnly && (!term || category || matchesTitle(work, term))) return true;
+    return (placesByWork.get(work.id) || []).some(place => matchesFilters(place, term));
+  });
+}
+
+function comparePopular(a, b) {
+  return Number(workType(a) === 'variety') - Number(workType(b) === 'variety')
+    || (Number(b.year) || 0) - (Number(a.year) || 0)
+    || (b.releaseMonth || 0) - (a.releaseMonth || 0)
+    || (placesByWork.get(b.id)?.length || 0) - (placesByWork.get(a.id)?.length || 0)
+    || workTitle(a).localeCompare(workTitle(b), mapLanguage);
 }
 
 function toggleFavorite(id) {
   if (favoriteIds.has(id)) favoriteIds.delete(id); else favoriteIds.add(id);
   try { localStorage.setItem('kdrama-favorites', JSON.stringify([...favoriteIds])); } catch {}
   const button = $('favorite-place');
-  if (button) { button.textContent = favoriteIds.has(id) ? '★ 已收藏' : '☆ 收藏地点'; button.setAttribute('aria-pressed', String(favoriteIds.has(id))); }
+  if (button) { button.textContent = favoriteIds.has(id) ? tr("★ 已收藏") : tr("☆ 收藏地点"); button.setAttribute('aria-pressed', String(favoriteIds.has(id))); }
   render();
 }
 
@@ -110,7 +148,7 @@ function toggleVisit(id) {
   else visitDates[id] = localDate();
   try { localStorage.setItem('kdrama-visits', JSON.stringify(visitDates)); } catch {}
   const button = $('visit-place');
-  if (button) { button.textContent = visitDates[id] ? `✓ 已到访 ${visitDates[id]}` : '记录到访'; button.setAttribute('aria-pressed', String(!!visitDates[id])); }
+  if (button) { button.textContent = visitDates[id] ? tr("✓ 已到访 {0}", visitDates[id]) : tr("记录到访"); button.setAttribute('aria-pressed', String(!!visitDates[id])); }
   if ($('route-dialog').open) renderRoute();
 }
 
@@ -124,16 +162,16 @@ function finishCheckIn(place, position) {
   const status = $('checkin-status');
   const button = $('checkin-place');
   button.disabled = false;
-  button.textContent = checkinDates[place.id] ? `✓ 已定位签到 ${checkinDates[place.id]}` : '现场定位签到';
+  button.textContent = checkinDates[place.id] ? tr("✓ 已定位签到 {0}", checkinDates[place.id]) : tr("现场定位签到");
   const accuracy = position.coords.accuracy;
   if (!Number.isFinite(accuracy) || accuracy > 200) {
-    status.textContent = `定位误差约 ${Math.round(accuracy || 0)} 米，精度不足；请到室外重试。`;
+    status.textContent = tr("定位误差约 {0} 米，精度不足；请到室外重试。", Math.round(accuracy || 0));
     return;
   }
   const radius = place.coordinateStatus === 'approximate' ? 700 : 300;
   const distance = straightDistanceKm({lat:position.coords.latitude,lng:position.coords.longitude}, place) * 1000;
   if (distance > radius + accuracy) {
-    status.textContent = `当前位置距点位约 ${Math.round(distance)} 米，尚未进入约 ${radius} 米的签到范围。`;
+    status.textContent = tr("当前位置距点位约 {0} 米，尚未进入约 {1} 米的签到范围。", Math.round(distance), radius);
     return;
   }
   const date = localDate();
@@ -143,26 +181,26 @@ function finishCheckIn(place, position) {
     localStorage.setItem('kdrama-checkins', JSON.stringify(checkinDates));
     localStorage.setItem('kdrama-visits', JSON.stringify(visitDates));
   } catch {}
-  button.textContent = `✓ 已定位签到 ${date}`;
-  $('visit-place').textContent = `✓ 已到访 ${visitDates[place.id]}`;
+  button.textContent = tr("✓ 已定位签到 {0}", date);
+  $('visit-place').textContent = tr("✓ 已到访 {0}", visitDates[place.id]);
   $('visit-place').setAttribute('aria-pressed', 'true');
   $('visit-place').disabled = true;
-  status.textContent = `本机已记录签到。点位约 ${Math.round(distance)} 米处；此记录不证明拍摄机位准确。`;
+  status.textContent = tr("本机已记录签到。点位约 {0} 米处；此记录不证明拍摄机位准确。", Math.round(distance));
 }
 
 function checkInPlace(place) {
   const status = $('checkin-status');
   const button = $('checkin-place');
   if (!window.isSecureContext || !navigator.geolocation) {
-    status.textContent = '定位签到需要 HTTPS 或 localhost，并且浏览器支持位置权限。';
+    status.textContent = tr("定位签到需要 HTTPS 或 localhost，并且浏览器支持位置权限。");
     return;
   }
   button.disabled = true;
-  button.textContent = '定位中…';
-  status.textContent = '正在请求当前位置；坐标不会上传或保存。';
+  button.textContent = tr("定位中…");
+  status.textContent = tr("正在请求当前位置；坐标不会上传或保存。");
   navigator.geolocation.getCurrentPosition(
     position => finishCheckIn(place, position),
-    error => { if (selectedPlace !== place.id) return; button.disabled = false; button.textContent = checkinDates[place.id] ? `✓ 已定位签到 ${checkinDates[place.id]}` : '现场定位签到'; status.textContent = `定位失败：${error.message || '请检查浏览器的位置权限'}`; },
+    error => { if (selectedPlace !== place.id) return; button.disabled = false; button.textContent = checkinDates[place.id] ? tr("✓ 已定位签到 {0}", checkinDates[place.id]) : tr("现场定位签到"); status.textContent = tr("定位失败：{0}", error.message || tr("请检查浏览器的位置权限")); },
     {enableHighAccuracy:true,timeout:15000,maximumAge:0}
   );
 }
@@ -188,7 +226,8 @@ function naverTransitLink(a, b) {
 function showNearby(position) {
   if (!map || !places.length) return;
   const point = { lat: position.coords.latitude, lng: position.coords.longitude };
-  const nearest = places.map(place => ({place, distance:straightDistanceKm(point, place)})).sort((a,b) => a.distance - b.distance).slice(0,5);
+  const nearest = visiblePlaces().map(place => ({place, distance:straightDistanceKm(point, place)})).sort((a,b) => a.distance - b.distance).slice(0,5);
+  if (!nearest.length) { $('nearby-button').textContent = tr('没有符合条件的地点'); return; }
   const closeEnough = nearest[0].distance <= 100;
   if (locationMarker) map.removeLayer(locationMarker);
   if (closeEnough) locationMarker = L.circleMarker([point.lat,point.lng], {radius:7,color:'#fff',weight:2,fillColor:'#315f78',fillOpacity:1}).addTo(map);
@@ -196,12 +235,12 @@ function showNearby(position) {
   const popup = document.createElement('div');
   popup.className = 'nearby-popup';
   const heading = document.createElement('strong');
-  heading.textContent = closeEnough ? '当前位置附近的取景地' : '最近的取景地（当前位置较远）';
+  heading.textContent = closeEnough ? tr("当前位置附近的取景地") : tr("最近的取景地（当前位置较远）");
   popup.append(heading);
   nearest.forEach(({place,distance}) => {
     const button = document.createElement('button');
     button.type = 'button';
-    button.textContent = `${place.name} · 约 ${distance.toFixed(1)} km`;
+    button.textContent = tr("{0} · 约 {1} km", placeName(place), distance.toFixed(1));
     button.addEventListener('click', () => openPlace(place.id));
     popup.append(button);
   });
@@ -212,12 +251,12 @@ function showNearby(position) {
 
 function locateNearby() {
   const button = $('nearby-button');
-  if (!navigator.geolocation) { button.textContent = '不支持定位'; return; }
+  if (!navigator.geolocation) { button.textContent = tr("不支持定位"); return; }
   button.disabled = true;
-  button.textContent = '定位中…';
+  button.textContent = tr("定位中…");
   navigator.geolocation.getCurrentPosition(
-    position => { button.disabled = false; button.textContent = '附近取景地'; showNearby(position); },
-    error => { button.disabled = false; button.textContent = '定位失败，重试'; button.title = error.message; },
+    position => { button.disabled = false; button.textContent = tr("附近取景地"); showNearby(position); },
+    error => { button.disabled = false; button.textContent = tr("定位失败，重试"); button.title = error.message; },
     {enableHighAccuracy:false,timeout:10000,maximumAge:60000}
   );
 }
@@ -239,58 +278,58 @@ function renderRoute() {
   $('route-content').innerHTML = stops.length ? stops.map((place, index) => {
     const previous = stops[index - 1];
     const leg = previous
-      ? `<div class="route-leg"><span>上一站直线距离约 ${straightDistanceKm(previous, place).toFixed(1)} km</span><a href="${escapeHtml(naverTransitLink(previous, place))}">NAVER App 公交路线 ↗</a></div>` : '';
-    return `${leg}<div class="route-stop"><span class="route-number">${index + 1}</span><div class="route-stop-main"><strong>${escapeHtml(place.name)}</strong><small>${escapeHtml(seriesById[place.workId]?.title || '')} · ${escapeHtml(place.city)}${visitDates[place.id] ? ` · 已到访 ${escapeHtml(visitDates[place.id])}` : ''}</small><div class="route-stop-links"><button type="button" data-route-place="${escapeHtml(place.id)}">查看地点</button><a href="https://map.naver.com/p/search/${encodeURIComponent(place.query || place.ko || place.name)}" target="_blank" rel="noopener noreferrer">NAVER 地图 ↗</a></div></div><div class="route-order"><button type="button" data-route-move="${escapeHtml(place.id)}" data-direction="-1" aria-label="上移${escapeHtml(place.name)}" ${index === 0 ? 'disabled' : ''}>↑</button><button type="button" data-route-move="${escapeHtml(place.id)}" data-direction="1" aria-label="下移${escapeHtml(place.name)}" ${index === stops.length - 1 ? 'disabled' : ''}>↓</button></div></div>`;
-  }).join('') : '<p class="route-empty">还没有收藏地点。在地点详情点击「收藏地点」即可添加行程站点。</p>';
+      ? `<div class="route-leg"><span>${tr("上一站直线距离约 {0} km", straightDistanceKm(previous, place).toFixed(1))}</span><a href="${escapeHtml(naverTransitLink(previous, place))}">${tr("NAVER App 公交路线 ↗")}</a></div>` : '';
+    return `${leg}<div class="route-stop"><span class="route-number">${index + 1}</span><div class="route-stop-main"><strong>${escapeHtml(placeName(place))}</strong><small>${escapeHtml(workTitle(seriesById[place.workId]))} · ${escapeHtml(areaLabel(place.city))}${visitDates[place.id] ? tr(" · 已到访 {0}", escapeHtml(visitDates[place.id])) : ''}</small><div class="route-stop-links"><button type="button" data-route-place="${escapeHtml(place.id)}">${tr("查看地点")}</button><a href="https://map.naver.com/p/search/${encodeURIComponent(place.query || place.ko || place.name)}" target="_blank" rel="noopener noreferrer">${tr("NAVER 地图 ↗")}</a></div></div><div class="route-order"><button type="button" data-route-move="${escapeHtml(place.id)}" data-direction="-1" aria-label="${tr("上移{0}", escapeHtml(placeName(place)))}" ${index === 0 ? 'disabled' : ''}>↑</button><button type="button" data-route-move="${escapeHtml(place.id)}" data-direction="1" aria-label="${tr("下移{0}", escapeHtml(placeName(place)))}" ${index === stops.length - 1 ? 'disabled' : ''}>↓</button></div></div>`;
+  }).join('') : `<p class="route-empty">${tr("还没有收藏地点。在地点详情点击「收藏地点」即可添加行程站点。")}</p>`;
   $('route-content').querySelectorAll('[data-route-place]').forEach(button => button.addEventListener('click', () => { $('route-dialog').close(); openPlace(button.dataset.routePlace); }));
   $('route-content').querySelectorAll('[data-route-move]').forEach(button => button.addEventListener('click', () => moveRouteStop(button.dataset.routeMove, Number(button.dataset.direction))));
 }
 
-const coordinateLabels = {approximate:'示意点',venue:'地点已核实',camera:'机位已核实'};
-const coordinateLabel = (place) => coordinateLabels[place.coordinateStatus] || '示意点';
-const workTypeLabels = {drama:'电视剧',movie:'电影',variety:'综艺'};
-const workType = (work) => ['movie', 'variety'].includes(work.type) ? work.type : 'drama';
+const coordinateLabels = {approximate:tr("示意点"),venue:tr("地点已核实"),camera:tr("机位已核实")};
+const coordinateLabel = (place) => coordinateLabels[place.coordinateStatus] || tr("示意点");
+const workTypeLabels = {drama:tr("电视剧"),movie:tr("电影"),variety:tr("综艺")};
+
 
 function renderList() {
   const showingWorks = selectedSeries === 'all';
   $('result-count').hidden = showingWorks;
   $('back-to-works').hidden = showingWorks;
-  $('back-to-works').textContent = selectedWorkIds.size ? '← 已选作品' : '← 全部作品';
+  $('back-to-works').textContent = selectedWorkIds.size ? tr("← 已选作品") : tr("← 全部作品");
   $('browse-tabs').hidden = !showingWorks;
   $('work-tabs').hidden = showingWorks;
   document.querySelectorAll('[data-browse]').forEach(button => button.classList.toggle('active', button.dataset.browse === browseMode));
   document.querySelectorAll('[data-work-tab]').forEach(button => button.classList.toggle('active', button.dataset.workTab === workTab));
   $('list-title').innerHTML = showingWorks
-    ? escapeHtml(selectedRegion ? (regionNames[selectedRegion] || '韩国境外') : '作品')
-    : `<span class="work-title-dot" style="background:${safeColor(seriesById[selectedSeries].color)}"></span><span class="work-title-name">${escapeHtml(seriesById[selectedSeries].title)}</span>`;
+    ? escapeHtml(selectedRegion ? (regionNames[selectedRegion] || tr("韩国境外")) : tr("作品"))
+    : `<span class="work-title-dot" style="background:${safeColor(seriesById[selectedSeries].color)}"></span><span class="work-title-name">${escapeHtml(workTitle(seriesById[selectedSeries]))}</span>`;
   if (showingWorks) {
     if (browseMode === 'regions' && !selectedRegion) {
       const regions = [...Object.keys(regionNames), 'overseas'];
-      $('result-count').textContent = `${regions.length} 区域`;
+      $('result-count').textContent = tr("{0} 区域", regions.length);
       $('place-list').innerHTML = regions.map(id => {
-        const count = places.filter(place => regionByPlace.get(place.id) === id).length;
-        return `<button type="button" class="region-card" data-region="${escapeHtml(id)}"><span>${escapeHtml(regionNames[id] || '韩国境外')}</span><small>${count}取景地</small></button>`;
+        const count = visiblePlaces().filter(place => regionByPlace.get(place.id) === id).length;
+        return `<button type="button" class="region-card" data-region="${escapeHtml(id)}"><span>${escapeHtml(regionNames[id] || tr("韩国境外"))}</span><small>${tr("{0}取景地", count)}</small></button>`;
       }).join('');
       $('place-list').querySelectorAll('[data-region]').forEach(button => button.addEventListener('click', () => { selectedRegion = button.dataset.region; render(); fitVisible(); saveView(true); }));
       return;
     }
     let filtered = visibleWorks();
     if (browseMode === 'recent' && !selectedRegion) filtered = filtered.filter(work => updatedAtByWork.has(work.id)).sort((a,b) => updatedAtByWork.get(b.id).localeCompare(updatedAtByWork.get(a.id)));
-    else filtered.sort((a,b) => places.filter(place => place.workId === b.id && (!selectedRegion || regionByPlace.get(place.id) === selectedRegion)).length - places.filter(place => place.workId === a.id && (!selectedRegion || regionByPlace.get(place.id) === selectedRegion)).length || a.title.localeCompare(b.title, 'zh'));
-    $('result-count').textContent = `${filtered.length} 部`;
+    else filtered.sort(comparePopular);
+    $('result-count').textContent = tr("{0} 部", filtered.length);
     $('place-list').innerHTML = filtered.length ? filtered.map(work => {
       const workPlaces = places.filter(place => place.workId === work.id && (!selectedRegion || regionByPlace.get(place.id) === selectedRegion) && (!favoritesOnly || favoriteIds.has(place.id)));
       const screenshots = workPlaces.reduce((n, place) => n + (scenesByLandmark.get(place.id) || []).filter(scene => sceneImageUrl(scene)).length, 0);
       const poster = safePosterUrl(work.poster);
       const type = workType(work);
-      const counts = `${workPlaces.length} 处取景地${screenshots ? ` · ${screenshots} 张截图` : ''}`;
-      return `<button type="button" class="work-card" data-work="${escapeHtml(work.id)}" aria-label="查看${escapeHtml(work.title)}，${counts}，${workTypeLabels[type]}"><span class="work-accent" style="background:${safeColor(work.color)}"></span><span class="work-poster" style="background:${safeColor(work.color)}">${poster ? `<img src="${escapeHtml(poster)}" alt="" loading="lazy">` : `<span>${escapeHtml(work.title.slice(0, 2))}</span>`}</span><span class="work-main"><strong>${escapeHtml(work.title)}</strong><small>${escapeHtml(work.original)}</small><small>${counts}</small></span><span class="work-type work-type-${type}">${workTypeLabels[type]}</span><span class="work-arrow" aria-hidden="true">›</span></button>`;
-    }).join('') : `<div class="empty-state">${browseMode === 'recent' && !selectedRegion ? '没有找到近期更新的作品。' : '没有找到相关作品。'}</div>`;
+      const counts = tr("{0} 处取景地{1}", workPlaces.length, screenshots ? tr(" · {0} 张截图", screenshots) : '');
+      return `<button type="button" class="work-card" data-work="${escapeHtml(work.id)}" aria-label="${tr("查看{0}，{1}，{2}", escapeHtml(workTitle(work)), counts, workTypeLabels[type])}"><span class="work-accent" style="background:${safeColor(work.color)}"></span><span class="work-poster" style="background:${safeColor(work.color)}">${poster ? `<img src="${escapeHtml(poster)}" alt="" loading="lazy">` : `<span>${escapeHtml(workTitle(work).slice(0, 2))}</span>`}</span><span class="work-main"><strong>${escapeHtml(workTitle(work))}</strong><small>${escapeHtml(mapLanguage === 'ko' ? (work.titleEn || work.title) : work.original)}</small><small>${counts}</small></span><span class="work-type work-type-${type}">${workTypeLabels[type]}</span><span class="work-arrow" aria-hidden="true">›</span></button>`;
+    }).join('') : `<div class="empty-state">${browseMode === 'recent' && !selectedRegion ? tr("没有找到近期更新的作品。") : tr("没有找到相关作品。")}</div>`;
     $('place-list').querySelectorAll('[data-work]').forEach(button => button.addEventListener('click', () => selectWork(button.dataset.work)));
     return;
   }
   const filtered = visiblePlaces().filter(p=>p.workId===selectedSeries).sort((a,b)=>(a.order??100000)-(b.order??100000));
-  $('result-count').textContent = `${filtered.length} 处`;
+  $('result-count').textContent = tr("{0} 处", filtered.length);
   const groups = new Map();
   for (const place of filtered) {
     const scenes = scenesByLandmark.get(place.id) || [];
@@ -313,16 +352,16 @@ function renderList() {
   }
   $('collapse-groups').disabled = !entries.some(([key]) => !collapsedGroups.has(key));
   $('expand-groups').disabled = !entries.some(([key]) => collapsedGroups.has(key));
-  $('place-list').innerHTML = entries.length ? entries.map(([heading, items], index) => `<section class="place-group"><button class="group-heading" type="button" data-collapse="${escapeHtml(heading)}" aria-expanded="${!collapsedGroups.has(heading)}" aria-controls="place-group-${index}"><span class="group-chevron" aria-hidden="true">${collapsedGroups.has(heading) ? "▸" : "▾"}</span><span class="group-name">${escapeHtml(heading)}</span><small>${items.length}</small></button><div id="place-group-${index}" ${collapsedGroups.has(heading) ? "hidden" : ""}>${items.map(place => {
+  $('place-list').innerHTML = entries.length ? entries.map(([heading, items], index) => `<section class="place-group"><button class="group-heading" type="button" data-collapse="${escapeHtml(heading)}" aria-expanded="${!collapsedGroups.has(heading)}" aria-controls="place-group-${index}"><span class="group-chevron" aria-hidden="true">${collapsedGroups.has(heading) ? "▸" : "▾"}</span><span class="group-name">${escapeHtml(areaLabel(heading))}</span><small>${items.length}</small></button><div id="place-group-${index}" ${collapsedGroups.has(heading) ? "hidden" : ""}>${items.map(place => {
     const scenes = (scenesByLandmark.get(place.id) || []).filter(scene => workTab !== 'episode' || KdramaMapCore.groupKeys(place, [scene], 'episode').includes(heading));
     const scene = scenes.find(item => sceneImageUrl(item)) || scenes[0] || null;
     const image = scene && sceneImageUrl(scene);
     const allScenes = scenesByLandmark.get(place.id) || [];
     const count = allScenes.filter(item => sceneImageUrl(item)).length;
-    const picture = image ? `<span class="place-card-picture"><img class="place-card-image" ${sceneImageAttrs(scene)} src="${escapeHtml(image)}" alt="${escapeHtml(place.name)}" loading="lazy" referrerpolicy="no-referrer"></span>` : '<span class="place-card-dot" aria-hidden="true"></span>';
-    return `<button type="button" class="place-card ${image ? 'has-image' : ''} ${selectedPlace === place.id ? 'active' : ''}" style="--work-color:${safeColor(seriesById[place.workId]?.color)}" data-place="${escapeHtml(place.id)}" data-scene="${escapeHtml(scene?.id || '')}" aria-label="查看${escapeHtml(place.name)}">${picture}<span class="card-main"><span class="card-title">${escapeHtml(place.name)}</span><span class="card-sub">${count} 张截图 · 查看详情</span>${place.coordinateStatus === 'approximate' ? '<span class="card-status">示意点</span>' : ''}</span></button>`;
+    const picture = image ? `<span class="place-card-picture"><img class="place-card-image" ${sceneImageAttrs(scene)} src="${escapeHtml(image)}" alt="${escapeHtml(placeName(place))}" loading="lazy" referrerpolicy="no-referrer"></span>` : '<span class="place-card-dot" aria-hidden="true"></span>';
+    return `<button type="button" class="place-card ${image ? 'has-image' : ''} ${selectedPlace === place.id ? 'active' : ''}" style="--work-color:${safeColor(seriesById[place.workId]?.color)}" data-place="${escapeHtml(place.id)}" data-scene="${escapeHtml(scene?.id || '')}" aria-label="${tr("查看{0}", escapeHtml(placeName(place)))}">${picture}<span class="card-main"><span class="card-title">${escapeHtml(placeName(place))}</span><span class="card-sub">${tr("{0} 张截图 · 查看详情", count)}</span>${place.coordinateStatus === 'approximate' ? `<span class="card-status">${tr("示意点")}</span>` : ''}</span></button>`;
 
-  }).join('')}</div></section>`).join('') : '<div class="empty-state">这部作品还没有地点，欢迎投稿。</div>';
+  }).join('')}</div></section>`).join('') : `<div class="empty-state">${tr("这部作品还没有地点，欢迎投稿。")}</div>`;
   $('place-list').querySelectorAll('[data-collapse]').forEach(button => button.addEventListener('click', () => {
     const key = button.dataset.collapse;
     if (collapsedGroups.has(key)) collapsedGroups.delete(key); else collapsedGroups.add(key);
@@ -338,7 +377,7 @@ function renderList() {
 function safePosterUrl(value) { return typeof value === 'string' && (/^https:\/\//.test(value) || /^\.\/assets\//.test(value)) ? value : ''; }
 
 function selectWork(id) {
-  if (!seriesById[id]) return;
+  if (!seriesById[id] || !selectedTypes.has(workType(seriesById[id]))) return;
   if (!selectedWorkIds.has(id)) selectedWorkIds.clear(); selectedSceneId=null;
   selectedSeries = id; groupViewInitialized = false; selectedPlace = null; collapsedGroups.clear(); hideDetail(); map?.closePopup();
   $('search').value = '';
@@ -371,7 +410,7 @@ function updateMarkers() {
   });
   // Every landmark keeps its own marker. Only screenshot cards avoid collisions;
   // landmarks without room for a card remain small dots at their true coordinates.
-  const thumbIds = thumbnailsOn && (selectedSeries !== 'all' || selectedWorkIds.size || map.getZoom() >= 12)
+  const thumbIds = map.getZoom() >= 12
     ? KdramaMapCore.thumbnails(points.filter(p => (scenesByLandmark.get(p.id) || []).some(scene => sceneImageUrl(scene))), selectedPlace) : new Set();
   const shown = new Set();
   for (const point of points) {
@@ -417,6 +456,7 @@ function selectScene(place, sceneId, record = true) {
 
 function focusPlace(id, record = true, sceneId = null) {
   const place = placesById[id]; if (!place) return;
+  selectedTypes.add(workType(seriesById[place.workId]));
   if (selectedWorkIds.size) selectedWorkIds.add(place.workId);
   if (selectedSeries !== place.workId) { selectedSeries = place.workId; groupViewInitialized = false; collapsedGroups.clear(); }
   if (selectedRegion && regionByPlace.get(id) !== selectedRegion) selectedRegion = null;
@@ -445,14 +485,14 @@ function placePopup(place) {
   // click path explicitly so Leaflet cannot reinterpret it as a map click.
   card.addEventListener('click', event => event.stopPropagation());
   card.innerHTML = `${imageUrl
-    ? `<button type="button" class="popup-image-open" aria-label="放大当前场景截图"><img class="place-popup-image" ${sceneImageAttrs(image)} src="${escapeHtml(imageUrl)}" alt="${escapeHtml(image.description || `${place.name} 场景图片`)}" loading="lazy" referrerpolicy="no-referrer"></button>`
-    : '<div class="place-popup-placeholder">暂无截图</div>'}
-    <div class="place-popup-body"><small>${escapeHtml(work?.title || '')} · ${escapeHtml(place.city || '')}</small>
-    <strong>${escapeHtml(place.name)}</strong>
+    ? `<button type="button" class="popup-image-open" aria-label="${tr("放大当前场景截图")}"><img class="place-popup-image" ${sceneImageAttrs(image)} src="${escapeHtml(imageUrl)}" alt="${escapeHtml(image.description || tr("{0} 场景图片", placeName(place)))}" loading="lazy" referrerpolicy="no-referrer"></button>`
+    : `<div class="place-popup-placeholder">${tr("暂无截图")}</div>`}
+    <div class="place-popup-body"><small>${escapeHtml(workTitle(work))} · ${escapeHtml(areaLabel(place.city))}</small>
+    <strong>${escapeHtml(placeName(place))}</strong>
     ${scene ? `<small class="popup-scene-meta">${escapeHtml(sceneMeta(scene))}</small>` : ''}
-    <p>${escapeHtml(scene?.description || place.coordinateNote || '查看地点资料与导航信息')}</p>
-    ${scenes.length > 1 ? `<div class="popup-scene-controls"><button type="button" data-scene-step="-1" ${scenes.indexOf(scene) <= 0 ? 'disabled' : ''}>← 上一场景</button><span>${scenes.indexOf(scene)+1} / ${scenes.length}</span><button type="button" data-scene-step="1" ${scenes.indexOf(scene) >= scenes.length-1 ? 'disabled' : ''}>下一场景 →</button></div>` : ''}
-    <div class="place-popup-actions">${imageUrl ? `<a href="./compare.html?scene=${encodeURIComponent(scene.id)}">制作对比图</a>` : ''}<button type="button" data-popup-detail>查看详情</button><a href="https://map.naver.com/p/search/${encodeURIComponent(place.query || place.ko || place.name)}" target="_blank" rel="noopener noreferrer">NAVER 地图 ↗</a></div></div>`;
+    <p>${escapeHtml(sceneDescription(scene, place) || place.coordinateNote || tr("查看地点资料与导航信息"))}</p>
+    ${scenes.length > 1 ? `<div class="popup-scene-controls"><button type="button" data-scene-step="-1" ${scenes.indexOf(scene) <= 0 ? 'disabled' : ''}>${tr("← 上一场景")}</button><span>${scenes.indexOf(scene)+1} / ${scenes.length}</span><button type="button" data-scene-step="1" ${scenes.indexOf(scene) >= scenes.length-1 ? 'disabled' : ''}>${tr("下一场景 →")}</button></div>` : ''}
+    <div class="place-popup-actions">${imageUrl ? `<a href="./compare.html?scene=${encodeURIComponent(scene.id)}">${tr("制作对比图")}</a>` : ''}<button type="button" data-popup-detail>${tr("查看详情")}</button><a href="https://map.naver.com/p/search/${encodeURIComponent(place.query || place.ko || place.name)}" target="_blank" rel="noopener noreferrer">${tr("NAVER 地图 ↗")}</a></div></div>`;
   card.querySelector('[data-popup-detail]').addEventListener('click', () => { map.closePopup(); openPlace(place.id); });
   card.querySelector('.popup-image-open')?.addEventListener('click', () => openGallery(place, scene.id));
   card.querySelectorAll('[data-scene-step]').forEach(button => button.addEventListener('click', () => {
@@ -482,16 +522,17 @@ function fitVisible() {
 
 function syncControls() {
   $('favorites-filter').setAttribute('aria-pressed', String(favoritesOnly));
-  $('favorites-filter').textContent = favoritesOnly ? '★ 收藏中' : '☆ 收藏';
-  $('thumbnail-toggle').setAttribute('aria-pressed', String(thumbnailsOn));
-  $('thumbnail-toggle').textContent = thumbnailsOn ? '● 场景缩略图' : '场景缩略图';
+  $('favorites-filter').textContent = favoritesOnly ? tr("★ 收藏中") : tr("☆ 收藏");
+  document.querySelectorAll('#type-menu input').forEach(box => { box.checked = selectedTypes.has(box.value); });
+  $('type-label').textContent = tr('作品类别') + (selectedTypes.size === typeKeys.length ? '' : ' · ' + selectedTypes.size);
   document.body.dataset.panel = panelMode;
   document.querySelectorAll('[data-panel-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.panelMode === panelMode)));
 }
 function viewUrl() {
   const url = new URL(location.href), params = url.searchParams;
+  params.delete('thumb');
   params.delete('group'); // Older links used a group filter; folders now only organize the list.
-  for (const [key,value] of Object.entries({works:[...selectedWorkIds].join(','),scene:selectedPlace ? selectedSceneId || '' : '',region:selectedRegion||'',browse:browseMode,tab:workTab,q:$('search').value,fav:favoritesOnly?'1':'',thumb:thumbnailsOn?'1':'0',panel:panelMode,detail:detailMode?'1':'',collapsed:JSON.stringify([...collapsedGroups])})) {
+  for (const [key,value] of Object.entries({works:[...selectedWorkIds].join(','),scene:selectedPlace ? selectedSceneId || '' : '',region:selectedRegion||'',browse:browseMode,tab:workTab,q:$('search').value,fav:favoritesOnly?'1':'',types:selectedTypes.size===typeKeys.length?'':[...selectedTypes].join(',')||'none',panel:panelMode,detail:detailMode?'1':'',collapsed:JSON.stringify([...collapsedGroups])})) {
     if (value) params.set(key,value); else params.delete(key);
   }
   if (map) { const c=map.getCenter(); params.set('mLat',c.lat.toFixed(5));params.set('mLng',c.lng.toFixed(5));params.set('mZoom',String(map.getZoom())); }
@@ -518,7 +559,14 @@ function restoreView() {
   selectedRegion=Object.hasOwn(regionNames,p.get('region')) || p.get('region')==='overseas' ? p.get('region') : null;
   browseMode=['regions','recent','popular'].includes(p.get('browse'))?p.get('browse'):'popular';
   workTab=p.get('tab')==='episode'?'episode':'group'; groupViewInitialized=false;
-  favoritesOnly=p.get('fav')==='1';thumbnailsOn=p.get('thumb')!=='0';
+  favoritesOnly=p.get('fav')==='1';
+  selectedTypes.clear();
+  const requestedTypes = p.has('types') ? p.get('types').split(',') : typeKeys;
+  typeKeys.filter(type => requestedTypes.includes(type)).forEach(type => selectedTypes.add(type));
+  if (selectedSeries !== 'all' && !selectedTypes.has(workType(seriesById[selectedSeries]))) {
+    selectedSeries = 'all'; selectedPlace = null; selectedSceneId = null;
+  }
+  for (const id of selectedWorkIds) if (!selectedTypes.has(workType(seriesById[id]))) selectedWorkIds.delete(id);
   panelMode=['collapsed','half','expanded'].includes(p.get('panel'))?p.get('panel'):'half';
   collapsedGroups.clear();try {const keys=JSON.parse(p.get('collapsed'));if(Array.isArray(keys)){groupViewInitialized=true;keys.filter(k=>typeof k==='string').slice(0,300).forEach(k=>collapsedGroups.add(k));}}catch{}
   $('search').value=p.get('q')||'';
@@ -538,18 +586,18 @@ function restoreView() {
 
 function navLinks(place) {
   const q = encodeURIComponent(place.query);
-  return `<div class="nav-links"><a href="https://map.naver.com/p/search/${q}" target="_blank" rel="noopener noreferrer">NAVER 地图 <span>↗</span></a><a href="https://map.kakao.com/?q=${q}" target="_blank" rel="noopener noreferrer">Kakao 地图 <span>↗</span></a></div>`;
+  return `<div class="nav-links"><a href="https://map.naver.com/p/search/${q}" target="_blank" rel="noopener noreferrer">${tr("NAVER 地图")} <span>↗</span></a><a href="https://map.kakao.com/?q=${q}" target="_blank" rel="noopener noreferrer">${tr("Kakao 地图")} <span>↗</span></a></div>`;
 }
 
 function sceneMeta(scene) {
   const parts = [];
-  if (scene.episode != null && scene.episode !== '') parts.push(typeof scene.episode === 'number' ? `第 ${scene.episode} 集` : scene.episode);
+  if (scene.episode != null && scene.episode !== '') parts.push(typeof scene.episode === 'number' ? tr("第 {0} 集", scene.episode) : scene.episode);
   if (Number.isFinite(scene.timeSeconds)) {
     const minutes = Math.floor(scene.timeSeconds / 60);
     const seconds = String(scene.timeSeconds % 60).padStart(2,'0');
     parts.push(`${minutes}:${seconds}`);
   }
-  return parts.length ? parts.join(' · ') : '集数与时间点待核实';
+  return parts.length ? parts.join(' · ') : tr("集数与时间点待核实");
 }
 
 function sceneImageUrl(scene, size = 'thumb') {
@@ -572,7 +620,7 @@ function showGalleryImage() {
   if (!scene) return;
   $('large-scene-image').src = sceneImageUrl(scene,'original');$('large-scene-image').classList.remove('image-unavailable');
   $('large-scene-image').alt = scene.description;
-  $('image-caption').textContent = [sceneMeta(scene), scene.description || '场景图片', scene.imageCredit].filter(Boolean).join(' · ');
+  $('image-caption').textContent = [sceneMeta(scene), scene.description || tr("场景图片"), scene.imageCredit].filter(Boolean).join(' · ');
   $('image-position').textContent = `${galleryIndex + 1} / ${galleryImages.length}`;
   $('previous-image').disabled = galleryIndex === 0;
   $('next-image').disabled = galleryIndex === galleryImages.length - 1;
@@ -594,14 +642,14 @@ function renderScenes(place) {
     const source = sourcesById[scene.sourceId];
     const episodeSource = sourcesById[scene.episodeSourceId];
     const separateSource = source && scene.sourceId !== place.sourceId
-      ? `<a class="source-link" href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer">场景来源：${escapeHtml(source.title)} ↗</a>` : '';
+      ? `<a class="source-link" href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer">${tr("场景来源：{0} ↗", escapeHtml(source.title))}</a>` : '';
     const separateEpisodeSource = episodeSource
-      ? `<a class="source-link" href="${escapeHtml(episodeSource.url)}" target="_blank" rel="noopener noreferrer">集数依据：${escapeHtml(episodeSource.title)} ↗</a>` : '';
+      ? `<a class="source-link" href="${escapeHtml(episodeSource.url)}" target="_blank" rel="noopener noreferrer">${tr("集数依据：{0} ↗", escapeHtml(episodeSource.title))}</a>` : '';
     const imageUrl = sceneImageUrl(scene,'medium');
     const image = imageUrl
-      ? `<figure class="scene-image"><button class="scene-image-open" type="button" data-scene-image="${escapeHtml(scene.id)}" aria-label="放大查看场景图片"><img ${sceneImageAttrs(scene,'medium')} src="${escapeHtml(imageUrl)}" alt="${escapeHtml(scene.description)}" loading="lazy" referrerpolicy="no-referrer"></button><figcaption>${escapeHtml(scene.imageCredit || '')}</figcaption></figure>` : '';
-    const description = scene.description ? `<p class="detail-description">${escapeHtml(scene.description)}</p>` : '';
-    return `<section class="scene-record ${scene.id === selectedSceneId ? 'active' : ''}" data-scene-record="${escapeHtml(scene.id)}"><p class="scene-meta">场景 ${String(index+1).padStart(2,'0')} · ${escapeHtml(sceneMeta(scene))}</p>${image}${imageUrl ? `<a class="source-link" href="./compare.html?scene=${encodeURIComponent(scene.id)}">制作实拍对比图 ↗</a>` : ''}${description}${separateSource}${separateEpisodeSource}</section>`;
+      ? `<figure class="scene-image"><button class="scene-image-open" type="button" data-scene-image="${escapeHtml(scene.id)}" aria-label="${tr("放大查看场景图片")}"><img ${sceneImageAttrs(scene,'medium')} src="${escapeHtml(imageUrl)}" alt="${escapeHtml(scene.description)}" loading="lazy" referrerpolicy="no-referrer"></button><figcaption>${escapeHtml(scene.imageCredit || '')}</figcaption></figure>` : '';
+    const description = scene.description ? `<p class="detail-description">${escapeHtml(sceneDescription(scene, place))}</p>` : '';
+    return `<section class="scene-record ${scene.id === selectedSceneId ? 'active' : ''}" data-scene-record="${escapeHtml(scene.id)}"><p class="scene-meta">${tr("场景 {0} · {1}", String(index+1).padStart(2,'0'), escapeHtml(sceneMeta(scene)))}</p>${image}${imageUrl ? `<a class="source-link" href="./compare.html?scene=${encodeURIComponent(scene.id)}">${tr("制作实拍对比图 ↗")}</a>` : ''}${description}${separateSource}${separateEpisodeSource}</section>`;
   }).join('');
 }
 
@@ -609,6 +657,7 @@ function openPlace(id) {
   id = catalog.redirects?.[id] || id;
   const place = places.find(p => p.id === id);
   if (!place) return;
+  selectedTypes.add(workType(seriesById[place.workId]));
   if (selectedWorkIds.size) selectedWorkIds.add(place.workId);
   if (selectedSeries !== place.workId) {
     selectedSeries = place.workId;
@@ -626,30 +675,30 @@ function openPlace(id) {
   const latestRevision = (catalog.revisions || []).filter(item => item.landmarkId === place.id).at(-1);
   const revisionSource = latestRevision && sourcesById[latestRevision.sourceId];
   const revisionEvidence = latestRevision && revisionSource
-    ? `<div class="detail-row"><b>最近更正</b><span>${escapeHtml(latestRevision.date)} · ${escapeHtml(latestRevision.reason)}<br><a class="source-link" href="${escapeHtml(revisionSource.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(revisionSource.title)} ↗</a></span></div>` : '';
+    ? `<div class="detail-row"><b>${tr("最近更正")}</b><span>${escapeHtml(latestRevision.date)} · ${escapeHtml(latestRevision.reason)}<br><a class="source-link" href="${escapeHtml(revisionSource.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(revisionSource.title)} ↗</a></span></div>` : '';
   const coordinateEvidence = coordinateSource
     ? `<a class="source-link" href="${escapeHtml(coordinateSource.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(coordinateSource.title)} ↗</a>`
-    : '坐标依据待核实';
+    : tr("坐标依据待核实");
   const coordinateNote = place.coordinateStatus === 'approximate'
-    ? '地图点位仅用于探索地点附近，不代表精确拍摄机位。出发前请在导航地图中核对位置与开放情况。'
-    : '请按资料来源与现场情况核对入口、拍摄位置和开放状态。';
+    ? tr("地图点位仅用于探索地点附近，不代表精确拍摄机位。出发前请在导航地图中核对位置与开放情况。")
+    : tr("请按资料来源与现场情况核对入口、拍摄位置和开放状态。");
   const updateLink = `./submit.html?${new URLSearchParams({kind:'update',landmarkId:place.id})}`;
   const sourceEvidence = source
     ? `<a class="source-link" href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(source.title)} ↗</a>`
-    : '暂无来源，待核实';
-  $('detail-content').innerHTML = `<p class="detail-overline">${escapeHtml(work.year)} · ${escapeHtml(work.title)}</p><h2 id="detail-title">${escapeHtml(place.name)}</h2><p class="detail-hangul">${escapeHtml(place.ko)} · ${escapeHtml(place.city)}</p><div class="detail-actions"><button id="favorite-place" type="button" aria-pressed="${favoriteIds.has(place.id)}">${favoriteIds.has(place.id) ? '★ 已收藏' : '☆ 收藏地点'}</button><button id="visit-place" type="button" aria-pressed="${!!visitDates[place.id]}">${visitDates[place.id] ? `✓ 已到访 ${escapeHtml(visitDates[place.id])}` : '记录到访'}</button><a href="${escapeHtml(updateLink)}">补充／更正</a></div>${renderScenes(place)}<div class="detail-grid"><div class="detail-row"><b>韩文地址</b><span>${escapeHtml(place.address)}</span></div><div class="detail-row"><b>到访提示</b><span>${escapeHtml(place.visit)}</span></div></div>${navLinks(place)}<details class="detail-evidence"><summary>资料来源与点位核验</summary><div class="detail-grid"><div class="detail-row"><b>点位状态</b><span>${coordinateLabel(place)}</span></div><div class="detail-row"><b>取景来源</b><span>${sourceEvidence}</span></div><div class="detail-row"><b>坐标依据</b><span>${coordinateEvidence}</span></div><div class="detail-row"><b>核验日期</b><span>${escapeHtml(place.verifiedAt || '待核实')}</span></div>${revisionEvidence}</div><p class="detail-note">${escapeHtml(place.coordinateNote || coordinateNote)}</p></details>`;
+    : tr("暂无来源，待核实");
+  $('detail-content').innerHTML = `<p class="detail-overline">${escapeHtml(work.year)} · ${escapeHtml(workTitle(work))}</p><h2 id="detail-title">${escapeHtml(placeName(place))}</h2><p class="detail-hangul">${escapeHtml(mapLanguage === 'ko' ? place.name : place.ko)} · ${escapeHtml(areaLabel(place.city))}</p><div class="detail-actions"><button id="favorite-place" type="button" aria-pressed="${favoriteIds.has(place.id)}">${favoriteIds.has(place.id) ? tr("★ 已收藏") : tr("☆ 收藏地点")}</button><button id="visit-place" type="button" aria-pressed="${!!visitDates[place.id]}">${visitDates[place.id] ? tr("✓ 已到访 {0}", escapeHtml(visitDates[place.id])) : tr("记录到访")}</button><a href="${escapeHtml(updateLink)}">${tr("补充／更正")}</a></div>${renderScenes(place)}<div class="detail-grid"><div class="detail-row"><b>${tr("韩文地址")}</b><span>${escapeHtml(place.address)}</span></div><div class="detail-row"><b>${tr("到访提示")}</b><span>${escapeHtml(tr(place.visit || ''))}</span></div></div>${navLinks(place)}<details class="detail-evidence"><summary>${tr("资料来源与点位核验")}</summary><div class="detail-grid"><div class="detail-row"><b>${tr("点位状态")}</b><span>${coordinateLabel(place)}</span></div><div class="detail-row"><b>${tr("取景来源")}</b><span>${sourceEvidence}</span></div><div class="detail-row"><b>${tr("坐标依据")}</b><span>${coordinateEvidence}</span></div><div class="detail-row"><b>${tr("核验日期")}</b><span>${escapeHtml(place.verifiedAt || tr("待核实"))}</span></div>${revisionEvidence}</div><p class="detail-note">${escapeHtml(place.coordinateNote || coordinateNote)}</p></details>`;
   $('favorite-place').addEventListener('click', () => toggleFavorite(place.id));
   $('visit-place').addEventListener('click', () => toggleVisit(place.id));
   $('visit-place').disabled = !!checkinDates[place.id];
   const checkinButton = document.createElement('button');
   checkinButton.id = 'checkin-place';
   checkinButton.type = 'button';
-  checkinButton.textContent = checkinDates[place.id] ? `✓ 已定位签到 ${checkinDates[place.id]}` : '现场定位签到';
+  checkinButton.textContent = checkinDates[place.id] ? tr("✓ 已定位签到 {0}", checkinDates[place.id]) : tr("现场定位签到");
   const checkinStatus = document.createElement('p');
   checkinStatus.id = 'checkin-status';
   checkinStatus.className = 'checkin-status';
   checkinStatus.setAttribute('role', 'status');
-  checkinStatus.textContent = checkinDates[place.id] ? '本机已保存定位签到记录，不作为公开点位核验。' : '定位签到只记录日期。示意点范围约 700 米，已核实地点范围约 300 米。';
+  checkinStatus.textContent = checkinDates[place.id] ? tr("本机已保存定位签到记录，不作为公开点位核验。") : tr("定位签到只记录日期。示意点范围约 700 米，已核实地点范围约 300 米。");
   $('detail-content').querySelector('.detail-actions').append(checkinButton);
   $('detail-content').querySelector('.detail-actions').after(checkinStatus);
   checkinButton.addEventListener('click', () => checkInPlace(place));
@@ -668,14 +717,13 @@ function closePlace() {
   renderList();renderMarkers();saveView(true);
 }
 
-function preferChineseLabels(style) {
+function preferMapLabels(style) {
   style.layers.forEach(layer => {
     const original = layer.layout?.['text-field'];
     if (layer.type !== 'symbol' || !original || !JSON.stringify(original).includes('name')) return;
     layer.layout['text-field'] = [
       'coalesce',
-      ['get', 'name:zh-Hans'],
-      ['get', 'name:zh'],
+      ...(mapLanguage === 'zh' ? [['get', 'name:zh-Hans'], ['get', 'name:zh']] : [['get', 'name:' + mapLanguage]]),
       ['get', 'name'],
       original
     ];
@@ -686,7 +734,7 @@ function preferChineseLabels(style) {
 async function initStreetMap(cityMarkers, attribution) {
   const sourceLabel = $('map-source');
   if (!window.maplibregl || !L.maplibreGL) {
-    sourceLabel.textContent = '本地轮廓地图';
+    sourceLabel.textContent = tr("本地轮廓地图");
     return;
   }
 
@@ -703,15 +751,15 @@ async function initStreetMap(cityMarkers, attribution) {
     clearTimeout(timeout);
     controller.abort();
     if (streetLayer && map.hasLayer(streetLayer)) map.removeLayer(streetLayer);
-    sourceLabel.textContent = '本地轮廓地图（街道图暂不可用）';
+    sourceLabel.textContent = tr("本地轮廓地图（街道图暂不可用）");
     sourceLabel.dataset.error = reason;
   };
 
   try {
     timeout = setTimeout(fallback, 15000);
     const response = await fetch('https://tiles.openfreemap.org/styles/liberty', {signal: controller.signal});
-    if (!response.ok) throw new Error(`地图样式请求失败：${response.status}`);
-    const style = preferChineseLabels(await response.json());
+    if (!response.ok) throw new Error(tr("地图样式请求失败：{0}", response.status));
+    const style = preferMapLabels(await response.json());
     if (finished) return;
     streetLayer = L.maplibreGL({style}).addTo(map);
     streetMap = streetLayer.getMaplibreMap();
@@ -727,8 +775,8 @@ async function initStreetMap(cityMarkers, attribution) {
       streetMapReady = true;
       clearTimeout(timeout);
       cityMarkers.forEach(marker => map.removeLayer(marker));
-      attribution.removeAttribution('地图边界：Natural Earth / geoBoundaries');
-      sourceLabel.textContent = 'OpenFreeMap 街道地图';
+      attribution.removeAttribution(tr("地图边界：Natural Earth / geoBoundaries"));
+      sourceLabel.textContent = tr("OpenFreeMap 街道地图");
     });
   } catch (error) {
     console.warn('OpenFreeMap 街道图加载失败，使用本地轮廓地图。', error);
@@ -745,13 +793,13 @@ function initMap() {
   const regions = L.geoJSON(geography.regions,{pane:'fallbackPane',interactive:false,style:{color:'#aebfb3',weight:1.15,fillColor:'#f4f0e7',fillOpacity:1}}).addTo(map);
   koreaBounds = regions.getBounds();
   const cityLabels = [
-    ['首尔',37.5665,126.9780],['仁川',37.4563,126.7052],['江陵',37.7519,128.8761],
-    ['大田',36.3504,127.3845],['大邱',35.8714,128.6014],['浦项',36.0190,129.3435],
-    ['釜山',35.1796,129.0756],['济州',33.4996,126.5312]
+    [tr("首尔"),37.5665,126.9780],[tr("仁川"),37.4563,126.7052],[tr("江陵"),37.7519,128.8761],
+    [tr("大田"),36.3504,127.3845],[tr("大邱"),35.8714,128.6014],[tr("浦项"),36.0190,129.3435],
+    [tr("釜山"),35.1796,129.0756],[tr("济州"),33.4996,126.5312]
   ];
   const cityMarkers = cityLabels.map(([name,lat,lng]) => L.marker([lat,lng],{interactive:false,icon:L.divIcon({className:'city-label',html:name,iconSize:[46,20],iconAnchor:[0,10]})}).addTo(map));
   places.forEach(place => {
-    const marker = L.marker([place.lat,place.lng],{icon:iconFor(place),title:place.name});
+    const marker = L.marker([place.lat,place.lng],{icon:iconFor(place),title:placeName(place)});
     marker.bindPopup(() => placePopup(place), {maxWidth:280, minWidth:240, className:'place-popup-shell', offset:[0,-8]});
     marker.on('click', () => focusPlace(place.id));
     markers.set(place.id,marker);
@@ -759,9 +807,9 @@ function initMap() {
   map.on('click', event => {
     const query = new URLSearchParams({ lat: event.latlng.lat.toFixed(6), lng: event.latlng.lng.toFixed(6) });
     if (selectedSeries !== 'all') query.set('workId', selectedSeries);
-    L.popup().setLatLng(event.latlng).setContent(`<a class="map-submit-popup" href="./submit.html?${query}">在此提交取景地 ↗</a>`).openOn(map);
+    L.popup().setLatLng(event.latlng).setContent(`<a class="map-submit-popup" href="./submit.html?${query}">${tr("在此提交取景地 ↗")}</a>`).openOn(map);
   });
-  const attribution = L.control.attribution({prefix:false}).addAttribution('地图边界：Natural Earth / geoBoundaries').addTo(map);
+  const attribution = L.control.attribution({prefix:false}).addAttribution(tr("地图边界：Natural Earth / geoBoundaries")).addTo(map);
   renderMarkers();
   map.fitBounds(koreaBounds,{...mapViewPadding(),animate:false});
   let viewTimer;
@@ -772,7 +820,7 @@ function initMap() {
 
 let searchTimer;
 $('search').addEventListener('focus', () => { history.pushState(null,'',location.href); });
-$('search').addEventListener('input', () => {clearTimeout(searchTimer);searchTimer=setTimeout(() => {selectedSeries='all';selectedWorkIds.clear();selectedRegion=null;selectedPlace=null;selectedSceneId=null;groupViewInitialized=false;hideDetail();map?.closePopup();render();fitVisible();saveView();},200);});
+$('search').addEventListener('input', () => {clearTimeout(searchTimer);searchTimer=setTimeout(() => {if ($('search').value.trim()) browseMode='popular';selectedSeries='all';selectedWorkIds.clear();selectedRegion=null;selectedPlace=null;selectedSceneId=null;groupViewInitialized=false;hideDetail();map?.closePopup();render();fitVisible();saveView();},200);});
 document.querySelectorAll('[data-browse]').forEach(button => button.addEventListener('click', () => { browseMode = button.dataset.browse; selectedWorkIds.clear(); selectedRegion = null; selectedSeries = 'all'; selectedPlace=null; selectedSceneId=null; groupViewInitialized=false;hideDetail(); map?.closePopup();render();fitVisible();saveView(true); }));
 document.querySelectorAll('[data-work-tab]').forEach(button => button.addEventListener('click', () => {
   if (workTab === button.dataset.workTab) return;
@@ -781,23 +829,38 @@ document.querySelectorAll('[data-work-tab]').forEach(button => button.addEventLi
 $('favorites-filter').addEventListener('click', () => {
   favoritesOnly = !favoritesOnly;
   $('favorites-filter').setAttribute('aria-pressed', String(favoritesOnly));
-  $('favorites-filter').textContent = favoritesOnly ? '★ 收藏中' : '☆ 收藏';
+  $('favorites-filter').textContent = favoritesOnly ? tr("★ 收藏中") : tr("☆ 收藏");
   render(); fitVisible(); saveView(true);
 });
 $('nearby-button').addEventListener('click', locateNearby);
-const thumbnailButton = $('thumbnail-toggle');
-thumbnailButton.disabled = !catalog.scenes.some(scene => sceneImageUrl(scene));
-if (!thumbnailButton.disabled) thumbnailButton.title = '放大地图后显示场景图片标点';
-thumbnailButton.addEventListener('click', () => {
-  thumbnailsOn = !thumbnailsOn;
-  thumbnailButton.setAttribute('aria-pressed', String(thumbnailsOn));
-  thumbnailButton.textContent = thumbnailsOn ? '● 场景缩略图' : '场景缩略图';
-  renderMarkers();saveView(true);
+$('map-language').value = mapLanguage;
+$('map-language').addEventListener('change', event => {
+  const next = event.target.value;
+  try { localStorage.setItem('kdrama-language', next); } catch {}
+  const url = new URL(location.href);
+  url.searchParams.set('lang', next);
+  location.assign(url);
+});
+$('type-menu').addEventListener('change', event => {
+  const { value, checked } = event.target;
+  if (!typeKeys.includes(value)) return;
+  if (checked) selectedTypes.add(value); else selectedTypes.delete(value);
+  for (const id of selectedWorkIds) if (!selectedTypes.has(workType(seriesById[id]))) selectedWorkIds.delete(id);
+  if (selectedSeries !== 'all' && !selectedTypes.has(workType(seriesById[selectedSeries]))) {
+    selectedSeries = 'all'; selectedPlace = null; selectedSceneId = null; groupViewInitialized = false;
+    hideDetail();
+  }
+  map?.closePopup(); syncControls(); render(); window.renderMapDiscovery?.(); saveView(true);
+});
+document.addEventListener('click', event => {
+  if (!$('type-menu').contains(event.target)) $('type-menu').open = false;
+});
+$('type-menu').addEventListener('keydown', event => {
+  if (event.key === 'Escape') { $('type-menu').open=false; $('type-menu').querySelector('summary').focus(); }
 });
 $('open-route').addEventListener('click', () => { renderRoute(); $('route-dialog').showModal(); });
 $('close-route').addEventListener('click', () => $('route-dialog').close());
 $('route-dialog').addEventListener('click', event => { if (event.target === $('route-dialog')) $('route-dialog').close(); });
-$('reset-map').addEventListener('click',showAllWorks);
 $('back-to-works').addEventListener('click',()=>{
   if (!selectedWorkIds.size) {showAllWorks();return;}
   selectedSeries='all';selectedPlace=null;selectedSceneId=null;hideDetail();map?.closePopup();render();saveView(true);

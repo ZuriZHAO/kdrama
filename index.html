@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#f7f6f2" />
   <meta name="description" content="沿着韩国电视剧、电影和综艺的故事去旅行。探索取景地、地址与出行线索。" />
-  <title>剧场之外 · 韩国影视综艺取景地地图</title>
+  <title>Kdrama · 韩国影视综艺取景地地图</title>
   <link rel="stylesheet" href="./vendor/leaflet.css" />
   <link rel="stylesheet" href="./vendor/maplibre-gl.css" />
-  <link rel="stylesheet" href="./css/styles.css?v=32" />
+  <link rel="stylesheet" href="./css/styles.css?v=33" />
 <script src="./js/image-fallback.js?v=1" defer></script></head>
 <body>
   <main id="explore" class="map-app">
@@ -17,14 +17,26 @@
       <div id="map-fallback" class="map-fallback" hidden>地图脚本未能加载，请查看地点列表。</div>
       <section id="map-discovery" class="map-discovery" aria-label="当前地图视野内的作品"><div class="discovery-heading"><span id="discovery-summary">当前视野内的作品</span><button id="discovery-clear" type="button" hidden>清除选择</button><button id="discovery-toggle" type="button" aria-expanded="true" aria-controls="discovery-content">收起</button></div><div id="discovery-content"><div id="discovery-works" class="discovery-works"></div><p id="discovery-empty" hidden>这一带暂无符合条件的作品，试试移动或缩小地图。</p></div></section>
       <div class="map-status"><span class="live-dot"></span><span id="map-source">正在加载街道地图</span></div>
-      <button id="reset-map" class="reset-map" type="button" title="返回全部作品和地点">全部作品</button>
-      <button id="thumbnail-toggle" class="thumbnail-toggle" type="button" aria-pressed="false" disabled title="暂无获许可的场景图片">场景缩略图</button>
+      <div class="map-options">
+        <select id="map-language" aria-label="界面语言">
+          <option value="zh" lang="zh-CN">中文</option>
+          <option value="ko" lang="ko">한국어</option>
+          <option value="en" lang="en">English</option>
+        </select>
+        <details id="type-menu"><summary><span id="type-label">作品类别</span></summary>
+          <fieldset><legend class="sr-only">作品类别</legend>
+            <label><input type="checkbox" value="drama" checked>电视剧</label>
+            <label><input type="checkbox" value="movie" checked>电影</label>
+            <label><input type="checkbox" value="variety" checked>综艺</label>
+          </fieldset>
+        </details>
+      </div>
       <div id="route-map-notice" class="route-map-notice" hidden>虚线仅连接行程地点，不代表道路路线。<button id="route-clear-line" type="button">清除</button></div><button id="nearby-button" class="nearby-button" type="button">附近取景地</button>
     </section>
 
     <aside class="sidebar" aria-label="作品和取景地列表"><nav class="panel-modes" aria-label="列表高度"><button type="button" data-panel-mode="collapsed">收起</button><button type="button" data-panel-mode="half" aria-pressed="true">半屏</button><button type="button" data-panel-mode="expanded">展开</button></nav>
-      <header class="sidebar-head"><a class="brand" href="#explore" aria-label="剧场之外，返回地图"><span class="brand-mark">✦</span><span>剧场之外<small>影视综艺取景地地图</small></span></a><div class="sidebar-actions"><button id="open-route" class="submit-link" type="button">我的行程</button><a class="submit-link" href="./submit.html">投稿地点</a></div></header>
-      <label class="searchbox"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.5"></circle><path d="m16 16 5 5"></path></svg><input id="search" type="search" placeholder="搜索作品、地点或城市" autocomplete="off" aria-label="搜索作品、地点或城市" /></label>
+      <header class="sidebar-head"><a class="brand" href="#explore" aria-label="Kdrama，返回地图"><span class="brand-mark">✦</span><span>Kdrama<small>影视综艺取景地地图</small></span></a><div class="sidebar-actions"><button id="open-route" class="submit-link" type="button">我的行程</button><a class="submit-link" href="./submit.html">投稿地点</a></div></header>
+      <label class="searchbox"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.5"></circle><path d="m16 16 5 5"></path></svg><input id="search" type="search" placeholder="搜索作品、类别、地点或城市" autocomplete="off" aria-label="搜索作品、类别、地点或城市" /></label>
       <nav id="browse-tabs" class="sidebar-tabs" aria-label="浏览作品"><button type="button" data-browse="regions">地区</button><button type="button" data-browse="recent">近期更新</button><button type="button" data-browse="popular">热门作品</button></nav>
       <div class="list-heading"><button id="back-to-works" class="back-to-works" type="button" hidden>← 全部作品</button><span id="list-title">作品</span><button id="favorites-filter" class="favorites-filter" type="button" aria-pressed="false">☆ 收藏</button><span id="result-count" hidden></span></div>
       <nav id="work-tabs" class="sidebar-tabs" aria-label="作品地点分类" hidden><button type="button" data-work-tab="group">分组</button><button type="button" data-work-tab="episode">集数</button><span class="group-actions"><button id="collapse-groups" type="button" aria-label="折叠所有分组">折叠</button><button id="expand-groups" type="button" aria-label="展开所有分组">展开</button></span></nav>
@@ -36,12 +48,13 @@
   <dialog id="image-dialog" class="image-dialog" aria-label="场景图片预览"><button id="close-image" class="close-image" type="button" aria-label="关闭图片">×</button><img id="large-scene-image" alt="" /><p id="image-caption"></p><div class="image-controls"><button id="previous-image" type="button">← 上一张</button><span id="image-position"></span><button id="next-image" type="button">下一张 →</button></div></dialog>
   <dialog id="route-dialog" class="route-dialog" aria-labelledby="route-title"><button id="close-route" class="close-route" type="button" aria-label="关闭行程">×</button><h2 id="route-title">我的巡礼行程</h2><p class="route-intro">按收藏顺序排列。可调整站点顺序；两点间显示的是直线距离，实际交通请在导航应用中确认。</p><div id="route-content"></div><div class="personal-actions"><button id="route-on-map" type="button">在地图查看行程</button><button id="route-share" type="button">分享行程</button></div><div id="route-share-result" hidden><label>行程链接<input id="route-share-url" readonly></label></div><details class="personal-backup"><summary>备份与导入个人记录</summary><p>收藏即行程站点，顺序会一起保存。到访与签到日期仅保存在本机。</p><button id="personal-export" type="button">导出备份</button><label>导入备份文件<input id="personal-file" type="file" accept="application/json,.json"></label><div id="personal-confirm" hidden><p id="personal-preview"></p><select id="personal-mode" aria-label="导入方式"><option value="merge">合并，保留本机已有记录</option><option value="replace">替换本机全部记录</option></select><button id="personal-apply" type="button">确认导入</button></div></details><p id="personal-status" role="status"></p></dialog>
   <dialog id="shared-route-dialog" class="route-dialog" aria-labelledby="shared-title"><button id="shared-close" class="close-route" type="button" aria-label="关闭分享行程">×</button><h2 id="shared-title">分享的巡礼行程</h2><p id="shared-status" role="status"></p><div id="shared-route-list"></div><div class="personal-actions"><button id="shared-map" type="button">在地图查看</button><button id="shared-save" type="button">加入我的行程</button></div></dialog>
-  <script src="./js/personal-core.js?v=1"></script><script src="./js/personal-tools.js?v=1"></script><script src="./vendor/leaflet.js"></script>
+  <script src="./js/personal-core.js?v=1"></script><script src="./js/personal-tools.js?v=2"></script><script src="./vendor/leaflet.js"></script>
   <script src="./vendor/maplibre-gl.js"></script>
   <script src="./vendor/leaflet-maplibre-gl.js?v=2"></script>
   <script src="./data/korea-map.js"></script>
   <script src="./data/catalog.js?v=17"></script>
+  <script src="./js/map-locale.js?v=1"></script>
   <script src="./js/site-config.js?v=3"></script>
-  <script src="./js/discovery.js?v=3"></script><script src="./js/map-core.js?v=2"></script><script src="./js/script.js?v=41"></script>
+  <script src="./js/discovery.js?v=4"></script><script src="./js/map-core.js?v=2"></script><script src="./js/script.js?v=42"></script>
 </body>
 </html>
