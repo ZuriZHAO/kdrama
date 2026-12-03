@@ -60,7 +60,7 @@
 
 ## 地图三语片名
 
-地图使用目录的 `title`、`original` 和 `titleEn` 显示中文、韩文和英文发行名。平台因地区而采用不同译名时，选用其中一个署名发行名，《我的有罪之人》按本项目指定名称显示，「伪装恋爱」作为搜索别名。其他旧名可写入 `aliases` 供搜索。新投稿缺少英文发行名时，地图沿用原名。
+地图使用目录的 `title`、`original` 和 `titleEn` 显示中、韩、英片名。平台译名因地区而异时，中文界面优先使用本项目选定的片名，包括《我的有罪之人》《钢铁少女团》《灵指》《现在拨打的电话》《向你奔去的速度493km》《昆池岩》和《出差十五夜》。旧译名可写入 `aliases` 供搜索，例如搜索「伪装恋爱」可找到《我的有罪之人》。新投稿缺少英文发行名时，地图沿用原名。
 
 | 中文 | 韩文 | 英文 | 名称来源 |
 | --- | --- | --- | --- |
@@ -90,7 +90,7 @@
 | 举重妖精金福珠 | 역도요정 김복주 | Weightlifting Fairy, Kim Bok-joo | [发行资料](https://content.mbc.co.kr/program/drama/2915298_64285.html) · [中文](https://content.mbc.co.kr/program/drama/2915298_64286.html) |
 | 大力女子都奉顺 | 힘쎈여자 도봉순 | Strong Woman Do Bong Soon | [发行资料](https://www.viki.com/tv/32311c-strong-women-do-bong-soon) · [中文](https://www.viki.com/tv/32311c-strong-woman-do-bong?locale=zh) |
 | Healer | 힐러 | Healer | [发行资料](https://www.viki.com/tv/23730c-healer) · [中文](https://www.viki.com/tv/23730c-healer?locale=zh) |
-| 您拨打的电话是 | 지금 거신 전화는 | When the Phone Rings | [发行资料](https://www.netflix.com/title/81912961) · [中文](https://content.mbc.co.kr/program/drama/3867863_64286.html) |
+| 现在拨打的电话 | 지금 거신 전화는 | When the Phone Rings | [发行资料](https://www.netflix.com/title/81912961) · [中文](https://content.mbc.co.kr/program/drama/3867863_64286.html) |
 | Cheer Up | 치얼업 | Cheer Up | [发行资料](https://www.netflix.com/title/81610940) · [中文](https://www.viki.com/tv/28848c-cheer-up%3Flocale%3Did) |
 | 在你灿烂的季节里 | 찬란한 너의 계절에 | In Your Radiant Season | [发行资料](https://www.disneyplus.com/en-kr/browse/entity-47f7f334-470b-4b25-982a-e49e4d581cfb) · [中文](https://content.mbc.co.kr/program/drama/3900279_64286.html) |
 | 苦尽柑来遇见你 | 폭싹 속았수다 | When Life Gives You Tangerines | [发行资料](https://www.netflix.com/title/81681535) · [中文](https://www.netflix.com/sg-zh/title/81681535) |
@@ -106,7 +106,7 @@
 | 安娜 | 안나 | Anna | [发行资料](https://www.primevideo.com/detail/0OYWX2YZIRZ00BTZEEHSF29UU9) · [中文](https://www.primevideo.com/-/zh/detail/0OYWX2YZIRZ00BTZEEHSF29UU9) |
 | 我们的浪漫电影 | 멜로무비 | Melo Movie | [发行资料](https://www.netflix.com/title/81720593) · [中文](https://www.netflix.com/sg-zh/title/81720593) |
 | 闪亮的西瓜 | 반짝이는 워터멜론 | Twinkling Watermelon | [发行资料](https://www.cjenm.com/en/featured-contents/twinkling-watermelon/) · [中文](https://www.netflix.com/tw/title/82006291) |
-| Spirit Fingers | 스피릿 핑거스 | Spirit Fingers | [发行资料](https://www.viki.com/tv/41232c-spirit-fingers) |
+| 灵指 | 스피릿 핑거스 | Spirit Fingers | [发行资料](https://www.viki.com/tv/41232c-spirit-fingers) |
 | 流星 | 별똥별 | Sh**ting Stars | [发行资料](https://www.cjenm.com/en/featured-contents/shting-stars/) · [中文](https://www.viki.com/tv/38405c-shting-stars-series?locale=zh) |
 | 德鲁纳酒店 | 호텔 델루나 | Hotel Del Luna | [发行资料](https://www.cjenm.com/en/featured-contents/hotel-del-luna/) · [中文](https://www.viki.com/tv/36667c-hotel-del-luna?locale=zh) |
 | 清潭国际高中 | 청담국제고등학교 | Bitch X Rich | [发行资料](https://www.viki.com/tv/41085c-bitch-x-rich) · [中文](https://www.netflix.com/sg-zh/title/81683734) |
@@ -156,11 +156,11 @@
 | 寄生虫 | 기생충 | Parasite | [发行资料](https://www.koreanfilm.or.kr/eng/films/index/filmsView.jsp?movieCd=20183782) · [中文](https://world.kbs.co.kr/service/contents_view.htm?board_seq=463947&id=&lang=c&menu_cate=history) |
 | 魔女 | 마녀 | The Witch: Part 1. The Subversion | [发行资料](https://www.koreanfilm.or.kr/eng/news/newfilm.jsp?mode=VIEW&pageIndex=1&seq=319) |
 | 釜山行 | 부산행 | Train to Busan | [发行资料](https://www.koreanfilm.or.kr/eng/films/index/filmsView.jsp?XG5lm4IeEtPp2MZ=T4mbmla&movieCd=20156564) · [中文](https://www.netflix.com/sg-zh/title/80117824) |
-| 疯人院逐个捉 | 곤지암 | Gonjiam: Haunted Asylum | [发行资料](https://www.koreanfilm.or.kr/eng/films/index/filmsView.jsp?movieCd=20180804) · [中文](https://tv.apple.com/hk/movie/%E7%98%8B%E4%BA%BA%E9%99%A2%E9%80%90%E5%80%8B%E6%8D%89/umc.cmc.36adhgftj8acbl96vy5r41hqb) |
-| The Game Caterers | 출장 십오야 | The Game Caterers | [发行资料](https://tv.apple.com/kr/show/the-game-caterers/umc.cmc.4am5q51rjx82fba8uofosf4cn?l=en) |
+| 昆池岩 | 곤지암 | Gonjiam: Haunted Asylum | [发行资料](https://www.koreanfilm.or.kr/eng/films/index/filmsView.jsp?movieCd=20180804) · [中文](https://tv.apple.com/hk/movie/%E7%98%8B%E4%BA%BA%E9%99%A2%E9%80%90%E5%80%8B%E6%8D%89/umc.cmc.36adhgftj8acbl96vy5r41hqb) |
+| 出差十五夜 | 출장 십오야 | The Game Caterers | [发行资料](https://tv.apple.com/kr/show/the-game-caterers/umc.cmc.4am5q51rjx82fba8uofosf4cn?l=en) |
 | 两天一夜 | 1박 2일 | 2 Days and 1 Night | [发行资料](https://tv.apple.com/gb/show/2-days-and-1-night/umc.cmc.4m3sjioagdp1bonelnos0jdjj) · [中文](https://world.kbs.co.kr/service/contents_view.htm?board_seq=464254&lang=c) |
 | Running Man | 런닝맨 | Running Man | [发行资料](https://tv.apple.com/us/show/running-man/umc.cmc.4reb9qt4lcsm97hwa79q5z58e) · [中文](https://www.iq.com/play/running-man-2026-11-29-lqf5y3xjoc?lang=zh_tw) |
-| Iron Girls | 무쇠소녀단 | Iron Girls | [发行资料](https://tv.apple.com/gb/show/iron-girls/umc.cmc.674xldlo2zuwlouazbj7gs1n3) |
+| 钢铁少女团 | 무쇠소녀단 | Iron Girls | [发行资料](https://tv.apple.com/gb/show/iron-girls/umc.cmc.674xldlo2zuwlouazbj7gs1n3) |
 | TO DO X TXT | TO DO X TXT | TO DO X TXT | [发行资料](https://www.youtube.com/watch?v=dVqckI_1q-I) · [中文](https://www.primevideo.com/-/zh_TW/detail/0M8Q0UQAVT3GK5EGOLAC0FRU3Z?tr=gu) |
 | TWS:CLUB | TWS:CLUB | TWS:CLUB | [发行资料](https://weverse.io/tws/media/4-199429408) · [中文](https://weverse.io/tws/media/2-138550112?hl=zh-cn) |
 | TREASURE MAP | TREASURE MAP | TREASURE MAP | [发行资料](https://weverse.io/treasure/media/1-10850148) · [中文](https://weverse.io/treasure/media/0-27962878) |
@@ -190,8 +190,8 @@
 | 大力女子姜南顺 | 힘쎈여자 강남순 | Strong Girl Nam-soon | [发行资料](https://www.netflix.com/title/81697981) · [中文](https://www.netflix.com/sg-zh/title/81697981) |
 | 顶楼 第二季 | 펜트하우스 2 | The Penthouse 2 | [发行资料](https://www.viki.com/tv/37542c-the-penthouse-2?locale=en) · [中文](https://www.viki.com/tv/37542c?locale=zh) |
 | 顶楼 第三季 | 펜트하우스 3 | The Penthouse 3 | [发行资料](https://programs.sbs.co.kr/special/sbscontentshub/about/71557) · [中文](https://www.viki.com/tv/37865c-the-penthouse-3?locale=zh) |
-| Iron Girls 2 | 무쇠소녀단2 | Iron Girls 2 | [发行资料](https://www.cjenm.com/en/featured-contents/iron-girls-2/) |
-| Iron Girls 3 | 무쇠소녀단3 | Iron Girls 3 | [发行资料](https://www.cjenm.com/en/featured-contents/iron-girls-3/) |
+| 钢铁少女团 第二季 | 무쇠소녀단2 | Iron Girls 2 | [发行资料](https://www.cjenm.com/en/featured-contents/iron-girls-2/) |
+| 钢铁少女团 第三季 | 무쇠소녀단3 | Iron Girls 3 | [发行资料](https://www.cjenm.com/en/featured-contents/iron-girls-3/) |
 | 机智医生生活 第二季 | 슬기로운 의사생활 시즌2 | Hospital Playlist Season 2 | [发行资料](https://www.cjenm.com/en/featured-contents/hospital-playlist-season-2/) · [中文](https://www.netflix.com/tw/title/81239224) |
 | 魔女 | 마녀 | The Witch | [发行资料](https://www.viki.com/tv/40442c-the-witch) · [中文](https://www.viki.com/tv/40442c-the-witch?locale=zh) |
 | 清潭国际高中 第二季 | 청담국제고등학교 2 | Bitch X Rich 2 | [发行资料](https://www.viki.com/tv/41092c) · [中文](https://www.viki.com/tv/41092c) |
@@ -204,7 +204,7 @@
 | 今天开始是人类 | 오늘부터 인간입니다만 | No Tail to Tell | [发行资料](https://www.netflix.com/title/82076348) · [中文](https://www.netflix.com/sg-zh/title/82076348) |
 | 劳务师卢武镇 | 노무사 노무진 | Oh My Ghost Clients | [发行资料](https://content.mbc.co.kr/program/drama/3898635_64285.html) · [中文](https://content.mbc.co.kr/program/drama/3898635_64286.html) |
 | 比天堂还美丽 | 천국보다 아름다운 | Heavenly Ever After | [发行资料](https://www.netflix.com/title/81952837) · [中文](https://www.netflix.com/sg-zh/title/81952837) |
-| 由零开始爱上你 | 너에게 가는 속도 493km | Love All Play | [发行资料](https://tv.apple.com/kr/show/love-all-play/umc.cmc.5hvxyxezj3uptxm5iers3g8vo?l=en) · [中文](https://www.disneyplus.com/zh-sg/browse/entity-425a9126-3fa6-418c-8f5b-8fdd3e29bfb8) |
+| 向你奔去的速度493km | 너에게 가는 속도 493km | Love All Play | [发行资料](https://tv.apple.com/kr/show/love-all-play/umc.cmc.5hvxyxezj3uptxm5iers3g8vo?l=en) · [中文](https://www.disneyplus.com/zh-sg/browse/entity-425a9126-3fa6-418c-8f5b-8fdd3e29bfb8) |
 | 还魂 | 환혼 | Alchemy of Souls | [发行资料](https://www.cjenm.com/en/featured-contents/alchemy-of-souls/) · [中文](https://www.netflix.com/tw/title/81517188) |
 | 还魂：光与影 | 환혼: 빛과 그림자 | Alchemy of Souls: Light and Shadow | [发行资料](https://www.cjenm.com/en/featured-contents/alchemy-of-souls-light-and-shadow/) · [中文](https://www.cjenm.com/en/featured-contents/alchemy-of-souls/) |
 | 喜欢的话请响铃 | 좋아하면 울리는 | Love Alarm | [发行资料](https://www.netflix.com/title/80168068) · [中文](https://www.netflix.com/mo/title/80168068) |

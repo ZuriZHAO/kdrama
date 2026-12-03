@@ -8,7 +8,7 @@
   <title>Kdrama · 韩国影视综艺取景地地图</title>
   <link rel="stylesheet" href="./vendor/leaflet.css" />
   <link rel="stylesheet" href="./vendor/maplibre-gl.css" />
-  <link rel="stylesheet" href="./css/styles.css?v=33" />
+  <link rel="stylesheet" href="./css/styles.css?v=34" />
 <script src="./js/image-fallback.js?v=1" defer></script></head>
 <body>
   <main id="explore" class="map-app">
@@ -18,18 +18,16 @@
       <section id="map-discovery" class="map-discovery" aria-label="当前地图视野内的作品"><div class="discovery-heading"><span id="discovery-summary">当前视野内的作品</span><button id="discovery-clear" type="button" hidden>清除选择</button><button id="discovery-toggle" type="button" aria-expanded="true" aria-controls="discovery-content">收起</button></div><div id="discovery-content"><div id="discovery-works" class="discovery-works"></div><p id="discovery-empty" hidden>这一带暂无符合条件的作品，试试移动或缩小地图。</p></div></section>
       <div class="map-status"><span class="live-dot"></span><span id="map-source">正在加载街道地图</span></div>
       <div class="map-options">
-        <select id="map-language" aria-label="界面语言">
-          <option value="zh" lang="zh-CN">中文</option>
-          <option value="ko" lang="ko">한국어</option>
-          <option value="en" lang="en">English</option>
-        </select>
-        <details id="type-menu"><summary><span id="type-label">作品类别</span></summary>
-          <fieldset><legend class="sr-only">作品类别</legend>
-            <label><input type="checkbox" value="drama" checked>电视剧</label>
-            <label><input type="checkbox" value="movie" checked>电影</label>
-            <label><input type="checkbox" value="variety" checked>综艺</label>
-          </fieldset>
-        </details>
+        <div role="group" aria-label="界面语言">
+          <button type="button" data-map-language="zh" lang="zh-CN" aria-pressed="true">中文</button>
+          <button type="button" data-map-language="ko" lang="ko" aria-pressed="false">한국어</button>
+          <button type="button" data-map-language="en" lang="en" aria-pressed="false">English</button>
+        </div>
+        <div role="group" aria-label="作品类别">
+          <button type="button" data-map-type="drama" aria-pressed="true">电视剧</button>
+          <button type="button" data-map-type="movie" aria-pressed="true">电影</button>
+          <button type="button" data-map-type="variety" aria-pressed="true">综艺</button>
+        </div>
       </div>
       <div id="route-map-notice" class="route-map-notice" hidden>虚线仅连接行程地点，不代表道路路线。<button id="route-clear-line" type="button">清除</button></div><button id="nearby-button" class="nearby-button" type="button">附近取景地</button>
     </section>
@@ -52,9 +50,9 @@
   <script src="./vendor/maplibre-gl.js"></script>
   <script src="./vendor/leaflet-maplibre-gl.js?v=2"></script>
   <script src="./data/korea-map.js"></script>
-  <script src="./data/catalog.js?v=17"></script>
+  <script src="./data/catalog.js?v=18"></script>
   <script src="./js/map-locale.js?v=1"></script>
   <script src="./js/site-config.js?v=3"></script>
-  <script src="./js/discovery.js?v=4"></script><script src="./js/map-core.js?v=2"></script><script src="./js/script.js?v=42"></script>
+  <script src="./js/discovery.js?v=4"></script><script src="./js/map-core.js?v=2"></script><script src="./js/script.js?v=43"></script>
 </body>
 </html>

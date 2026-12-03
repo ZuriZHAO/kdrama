@@ -523,8 +523,12 @@ function fitVisible() {
 function syncControls() {
   $('favorites-filter').setAttribute('aria-pressed', String(favoritesOnly));
   $('favorites-filter').textContent = favoritesOnly ? tr("★ 收藏中") : tr("☆ 收藏");
-  document.querySelectorAll('#type-menu input').forEach(box => { box.checked = selectedTypes.has(box.value); });
-  $('type-label').textContent = tr('作品类别') + (selectedTypes.size === typeKeys.length ? '' : ' · ' + selectedTypes.size);
+  document.querySelectorAll('[data-map-language]').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.mapLanguage === mapLanguage));
+  });
+  document.querySelectorAll('[data-map-type]').forEach(button => {
+    button.setAttribute('aria-pressed', String(selectedTypes.has(button.dataset.mapType)));
+  });
   document.body.dataset.panel = panelMode;
   document.querySelectorAll('[data-panel-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.panelMode === panelMode)));
 }
@@ -833,30 +837,27 @@ $('favorites-filter').addEventListener('click', () => {
   render(); fitVisible(); saveView(true);
 });
 $('nearby-button').addEventListener('click', locateNearby);
-$('map-language').value = mapLanguage;
-$('map-language').addEventListener('change', event => {
-  const next = event.target.value;
+function chooseMapLanguage(next) {
+  if (next === mapLanguage) return;
   try { localStorage.setItem('kdrama-language', next); } catch {}
   const url = new URL(location.href);
   url.searchParams.set('lang', next);
   location.assign(url);
-});
-$('type-menu').addEventListener('change', event => {
-  const { value, checked } = event.target;
-  if (!typeKeys.includes(value)) return;
-  if (checked) selectedTypes.add(value); else selectedTypes.delete(value);
+}
+function toggleMapType(type) {
+  if (selectedTypes.has(type)) selectedTypes.delete(type); else selectedTypes.add(type);
   for (const id of selectedWorkIds) if (!selectedTypes.has(workType(seriesById[id]))) selectedWorkIds.delete(id);
   if (selectedSeries !== 'all' && !selectedTypes.has(workType(seriesById[selectedSeries]))) {
     selectedSeries = 'all'; selectedPlace = null; selectedSceneId = null; groupViewInitialized = false;
     hideDetail();
   }
   map?.closePopup(); syncControls(); render(); window.renderMapDiscovery?.(); saveView(true);
+}
+document.querySelectorAll('[data-map-language]').forEach(button => {
+  button.addEventListener('click', () => chooseMapLanguage(button.dataset.mapLanguage));
 });
-document.addEventListener('click', event => {
-  if (!$('type-menu').contains(event.target)) $('type-menu').open = false;
-});
-$('type-menu').addEventListener('keydown', event => {
-  if (event.key === 'Escape') { $('type-menu').open=false; $('type-menu').querySelector('summary').focus(); }
+document.querySelectorAll('[data-map-type]').forEach(button => {
+  button.addEventListener('click', () => toggleMapType(button.dataset.mapType));
 });
 $('open-route').addEventListener('click', () => { renderRoute(); $('route-dialog').showModal(); });
 $('close-route').addEventListener('click', () => $('route-dialog').close());
