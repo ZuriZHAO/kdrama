@@ -483,3 +483,8 @@ node tools/check-catalog.cjs; node tools/check-assets.cjs; node tools/build-site
 ### 验证
 
 目录校验、全部 12 套现有测试、目录打包/拆分往返检查及静态站点构建均通过。额外比对确认原有作品、地点、场景、来源和更新记录未被修改。数据结构校验不能证明每条二手取景关系或历史坐标完全准确。
+
+### 2026-12-03 两部待定位作品复查
+
+- 《现在开始是Showtime！》新增京畿道高阳市青雅公园基督教专馆。园方列明了拍摄日期、演员以及具体馆舍。地图沿用韩国文化信息院同一馆舍的场所坐标，集数待核实。[场地方公告](https://www.chungahpark.co.kr/community/notice/read.jsp?no=1993)
+- 《复仇笔记》2017 年版的炸鸡店由 Chicken Mania 提供。同期报道可核对第 1、4 集的情节，具体分店和地址仍待查证。[《体育京乡》报道](https://sports.khan.co.kr/article/201711091525033)

@@ -1,5 +1,7 @@
 // UI messages use Chinese source text, followed by Korean and English.
 const mapMessages = {
+  "此处为追思场馆，请尊重祭扫家属，遵守馆方的入内及拍摄规定。": ["추모시설입니다. 유가족을 배려하고 시설의 출입 및 촬영 규정을 지켜 주세요.", "This is a memorial hall. Respect visiting families and follow the venue’s rules on access and photography."],
+  "园方公告列明，剧组定于 2021 年 12 月 26 日在基督教专馆拍摄，演员为朴海镇和秦基周。播出集数待核实。": ["공원 공지에 따르면 2021년 12월 26일 기독교전용관에서 박해진과 진기주의 촬영이 예정되어 있었습니다. 방송 회차는 확인 중입니다.", "The park announced a shoot with Park Hae-jin and Jin Ki-joo in its Christian memorial hall for December 26, 2021. The episode has yet to be verified."],
   "取景地数据未能加载": ["촬영지 데이터를 불러올 수 없습니다.","Couldn’t load the location catalog."],
   "电视剧": ["드라마","TV series"],
   "电影": ["영화","Films"],
@@ -288,7 +290,7 @@ function sceneDescription(scene, place) {
       return tr('公开取景资料将{0}列为《{1}》的拍摄地点；具体集数和机位待独立核实。', placeName(place), workTitle(work));
     }
   }
-  return description;
+  return tr(description);
 }
 
 // The template is localized once, before dynamic map content is rendered.

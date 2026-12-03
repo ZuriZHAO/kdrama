@@ -109,7 +109,7 @@ window.KDRAMA_CATALOG = {
     { id: "wedding-impossible", title: "不可能的婚礼", original: "웨딩 임파서블", titleEn: "Wedding Impossible", year: "2024", color: "#a68fbc", type: "drama", poster: "./assets/posters/wedding-impossible-600w.webp", locationsUpdatedAt: '2026-12-03' },
     { id: "school-2021", title: "学校2021", original: "학교 2021", titleEn: "School 2021", year: "2021", color: "#c08a85", type: "drama", poster: "./assets/posters/school-2021-263w.webp", locationsUpdatedAt: '2026-12-03' },
     { id: "revenant", title: "恶鬼", original: "악귀", titleEn: "Revenant", year: "2023", color: "#84a6b1", type: "drama", poster: "./assets/posters/revenant-266w.webp", locationsUpdatedAt: '2026-12-03' },
-    { id: "from-now-on-showtime", title: "现在开始是Showtime！", original: "지금부터, 쇼타임!", titleEn: "From Now On, Showtime!", year: "2022", color: "#aa9b75", type: "drama", poster: "./assets/posters/from-now-on-showtime-265w.webp", aliases: ["现在开始Showtime","现在开始show time"] },
+    { id: "from-now-on-showtime", title: "现在开始是Showtime！", original: "지금부터, 쇼타임!", titleEn: "From Now On, Showtime!", year: "2022", color: "#aa9b75", type: "drama", poster: "./assets/posters/from-now-on-showtime-265w.webp", aliases: ["现在开始Showtime","现在开始show time"], locationsUpdatedAt: '2026-12-03' },
     { id: "serendipitys-embrace", title: "是偶然吗？", original: "우연일까?", titleEn: "Serendipity's Embrace", year: "2024", color: "#8a99bf", type: "drama", poster: "./assets/posters/serendipitys-embrace-600w.webp", aliases: ["是偶然吗"], locationsUpdatedAt: '2026-12-03' },
     { id: "bride-of-habaek", title: "河伯的新娘 2017", original: "하백의 신부 2017", titleEn: "The Bride of Habaek", year: "2017", color: "#b59a8d", type: "drama", poster: "./assets/posters/bride-of-habaek-263w.webp", locationsUpdatedAt: '2026-12-03', aliases: ["河伯的新娘"] },
     { id: "bunny-and-her-boys", title: "芭妮与哥哥们", original: "바니와 오빠들", titleEn: "Crushology 101", year: "2025", color: "#86a993", type: "drama", poster: "./assets/posters/bunny-and-her-boys-265w.webp", locationsUpdatedAt: '2026-12-03' },
@@ -158,6 +158,7 @@ window.KDRAMA_CATALOG = {
   ],
 
   sources: [
+    { id: 'chungah-showtime', title: '青雅公园 · MBC《现在开始是Showtime！》拍摄公告', url: 'https://www.chungahpark.co.kr/community/notice/read.jsp?no=1993' },
     { id: 'visitkorea-itaewon', title: '韩国观光公社 · 《梨泰院Class》取景地', url: 'https://english.visitkorea.or.kr/svc/sp/HallyuNew/contentsView.do?dataSetId=70&menuNm=tour&page=8&vcontsId=200508' },
     { id: 'visitkorea-cheongha', title: '韩国观光公社 · 清河公辰市场', url: 'https://english.visitkorea.or.kr/svc/contents/contentsView.do?menuSn=459&vcontsId=206318' },
     { id: 'visitkorea-hometown', title: '韩国观光公社 · 《海岸村恰恰恰》取景地', url: 'https://english.visitkorea.or.kr/public/asis/contents/hallyu/contents/Kdrama/enu/2021/subpage01.html' },
@@ -368,6 +369,14 @@ window.KDRAMA_CATALOG = {
   // coordinateStatus: approximate = 附近示意点；venue = 已核实景点点位；camera = 已核实拍摄机位。
   // verifiedAt 是资料核对日期；coordinateSourceId 与 coordinateNote 说明坐标依据，不等于入口或机位。
   landmarks: [
+    {
+      id: 'showtime-chungah-park', workId: 'from-now-on-showtime', name: '青雅公园基督教专馆', ko: '청아공원 기독교전용관',
+      nameEn: 'Chungah Park Christian Memorial Hall', city: '京畿道', group: '京畿道', kind: 'other', lat: 37.719031, lng: 126.80572,
+      coordinateStatus: 'approximate', verifiedAt: null, entrance: null, coordinateSourceId: 'kcisa-filming-20221125',
+      coordinateNote: '韩国文化信息院资料第 14154 条提供同一专馆的坐标。标记为场馆位置，具体机位待核实。',
+      address: '경기도 고양시 일산동구 은마길 129', query: '청아공원 기독교전용관', sourceId: 'chungah-showtime',
+      visit: '此处为追思场馆，请尊重祭扫家属，遵守馆方的入内及拍摄规定。'
+    },
     {
       id: 'noksapyeong', workId: 'itaewon', name: '绿莎坪人行天桥', ko: '녹사평 육교', romanized: "Nogsapyeong Yuggyo", city: '首尔 · 龙山区',
       lat: 37.5361, lng: 126.9881, coordinateStatus: 'approximate', verifiedAt: '2026-11-06', entrance: null,
@@ -3499,6 +3508,7 @@ window.KDRAMA_CATALOG = {
   // 一处地标可以有多条场景记录；episode、timeSeconds、image 都需要独立核实。
   // 注文津场景的描述与集数待核实，暂不添加场景记录。
   scenes: [
+    { id: 'showtime-chungah-park-01', landmarkId: 'showtime-chungah-park', description: '园方公告列明，剧组定于 2021 年 12 月 26 日在基督教专馆拍摄，演员为朴海镇和秦基周。播出集数待核实。', episode: null, timeSeconds: null, image: null, sourceId: 'chungah-showtime' },
     { id: 'noksapyeong-01', landmarkId: 'noksapyeong', description: '世路与以瑞相遇、眺望南山塔的天桥。', episode: null, timeSeconds: null, image: null, sourceId: 'visitkorea-itaewon' },
     { id: 'baekbeom-01', landmarkId: 'baekbeom', description: '世路与以瑞的吻戏拍摄于南山公园入口通往白凡广场的道路。', episode: null, timeSeconds: null, image: null, sourceId: 'visitkorea-itaewon' },
     { id: 'itaewonpark-01', landmarkId: 'itaewonpark', description: '根秀向世路道歉；另一段跟踪世路的情节也在此拍摄。', episode: null, timeSeconds: null, image: null, sourceId: 'visitkorea-itaewon' },
